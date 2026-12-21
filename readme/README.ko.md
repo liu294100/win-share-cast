@@ -1,10 +1,10 @@
-<p align="center"><img src="assets/logo.png" width="96" alt="WinShareCast"></p>
+<p align="center"><img src="../assets/logo.png" width="96" alt="WinShareCast"></p>
 
 <h1 align="center">WinShareCast</h1>
 
 <p align="center">Windows용 무선 화면 전송 — 스마트 TV, Apple TV, Mac, Chromecast로.</p>
 
-<p align="center">[English](README.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md) | **한국어** | [Français](README.fr.md) | [Deutsch](README.de.md) | [Español](README.es.md) | [Português](README.pt.md) | [Italiano](README.it.md) | [Русский](README.ru.md) | [Bahasa Melayu](README.ms.md) | [ไทย](README.th.md)</p>
+<p align="center"><a href="../README.md">English</a> | <a href="README.zh-CN.md">简体中文</a> | <a href="README.ja.md">日本語</a> | <b>한국어</b> | <a href="README.fr.md">Français</a> | <a href="README.de.md">Deutsch</a> | <a href="README.es.md">Español</a> | <a href="README.pt.md">Português</a> | <a href="README.it.md">Italiano</a> | <a href="README.ru.md">Русский</a> | <a href="README.ms.md">Bahasa Melayu</a> | <a href="README.th.md">ไทย</a></p>
 
 <p align="center">
   <img alt="Windows" src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6">
@@ -30,7 +30,7 @@
 
 ## 다운로드
 
-[Releases](../../releases)에서 `WinShareCast-x.y.z-windows-x64.zip`을 받아 압축을 풀고 `WinShareCast.exe`를 실행하세요.
+[Releases](https://github.com/liu294100/win-share-cast/releases)에서 `WinShareCast-x.y.z-windows-x64.zip`을 받아 압축을 풀고 `WinShareCast.exe`를 실행하세요.
 
 ## 소스에서 실행
 
@@ -83,4 +83,4 @@ winsharecast/
 
 ## 라이선스
 
-[GPL-3.0](LICENSE). 상업적 사용을 포함해 배포되는 모든 수정본·파생물은 GPL-3.0으로 공개해야 합니다. 포함된 ffmpeg도 GPL입니다.
+[GPL-3.0](../LICENSE). 상업적 사용을 포함해 배포되는 모든 수정본·파생물은 GPL-3.0으로 공개해야 합니다. 포함된 ffmpeg도 GPL입니다.

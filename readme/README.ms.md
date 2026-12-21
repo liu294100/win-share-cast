@@ -1,10 +1,10 @@
-<p align="center"><img src="assets/logo.png" width="96" alt="WinShareCast"></p>
+<p align="center"><img src="../assets/logo.png" width="96" alt="WinShareCast"></p>
 
 <h1 align="center">WinShareCast</h1>
 
 <p align="center">Pancaran skrin tanpa wayar untuk Windows — ke TV pintar, Apple TV, Mac dan Chromecast.</p>
 
-<p align="center">[English](README.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Español](README.es.md) | [Português](README.pt.md) | [Italiano](README.it.md) | [Русский](README.ru.md) | **Bahasa Melayu** | [ไทย](README.th.md)</p>
+<p align="center"><a href="../README.md">English</a> | <a href="README.zh-CN.md">简体中文</a> | <a href="README.ja.md">日本語</a> | <a href="README.ko.md">한국어</a> | <a href="README.fr.md">Français</a> | <a href="README.de.md">Deutsch</a> | <a href="README.es.md">Español</a> | <a href="README.pt.md">Português</a> | <a href="README.it.md">Italiano</a> | <a href="README.ru.md">Русский</a> | <b>Bahasa Melayu</b> | <a href="README.th.md">ไทย</a></p>
 
 <p align="center">
   <img alt="Windows" src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6">
@@ -30,7 +30,7 @@
 
 ## Muat turun
 
-Muat turun `WinShareCast-x.y.z-windows-x64.zip` dari [Releases](../../releases), nyahzip dan jalankan `WinShareCast.exe`.
+Muat turun `WinShareCast-x.y.z-windows-x64.zip` dari [Releases](https://github.com/liu294100/win-share-cast/releases), nyahzip dan jalankan `WinShareCast.exe`.
 
 ## Jalankan dari sumber
 
@@ -83,4 +83,4 @@ Tolak tag `vX.Y.Z` (sama dengan `__version__`) dan GitHub Actions akan membina s
 
 ## Lesen
 
-[GPL-3.0](LICENSE). Sebarang pengubahsuaian atau karya terbitan yang diedarkan, termasuk penggunaan komersial, mesti juga dikeluarkan sebagai sumber terbuka di bawah GPL-3.0. ffmpeg yang disertakan berlesen GPL.
+[GPL-3.0](../LICENSE). Sebarang pengubahsuaian atau karya terbitan yang diedarkan, termasuk penggunaan komersial, mesti juga dikeluarkan sebagai sumber terbuka di bawah GPL-3.0. ffmpeg yang disertakan berlesen GPL.

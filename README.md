@@ -4,7 +4,7 @@
 
 <p align="center">Wireless screen casting for Windows — cast to smart TVs, Apple TV, Mac and Chromecast.</p>
 
-<p align="center">**English** | [简体中文](README.zh-CN.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Español](README.es.md) | [Português](README.pt.md) | [Italiano](README.it.md) | [Русский](README.ru.md) | [Bahasa Melayu](README.ms.md) | [ไทย](README.th.md)</p>
+<p align="center"><b>English</b> | <a href="readme/README.zh-CN.md">简体中文</a> | <a href="readme/README.ja.md">日本語</a> | <a href="readme/README.ko.md">한국어</a> | <a href="readme/README.fr.md">Français</a> | <a href="readme/README.de.md">Deutsch</a> | <a href="readme/README.es.md">Español</a> | <a href="readme/README.pt.md">Português</a> | <a href="readme/README.it.md">Italiano</a> | <a href="readme/README.ru.md">Русский</a> | <a href="readme/README.ms.md">Bahasa Melayu</a> | <a href="readme/README.th.md">ไทย</a></p>
 
 <p align="center">
   <img alt="Windows" src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6">
@@ -30,7 +30,7 @@
 
 ## Download
 
-Grab `WinShareCast-x.y.z-windows-x64.zip` from [Releases](../../releases), unzip and run `WinShareCast.exe`.
+Grab `WinShareCast-x.y.z-windows-x64.zip` from [Releases](https://github.com/liu294100/win-share-cast/releases), unzip and run `WinShareCast.exe`.
 
 ## Run from source
 

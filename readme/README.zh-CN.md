@@ -1,10 +1,10 @@
-<p align="center"><img src="assets/logo.png" width="96" alt="WinShareCast"></p>
+<p align="center"><img src="../assets/logo.png" width="96" alt="WinShareCast"></p>
 
 <h1 align="center">WinShareCast</h1>
 
 <p align="center">Windows 无线投屏工具：投到智能电视、Apple TV、Mac 和 Chromecast。</p>
 
-<p align="center">[English](README.md) | **简体中文** | [日本語](README.ja.md) | [한국어](README.ko.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Español](README.es.md) | [Português](README.pt.md) | [Italiano](README.it.md) | [Русский](README.ru.md) | [Bahasa Melayu](README.ms.md) | [ไทย](README.th.md)</p>
+<p align="center"><a href="../README.md">English</a> | <b>简体中文</b> | <a href="README.ja.md">日本語</a> | <a href="README.ko.md">한국어</a> | <a href="README.fr.md">Français</a> | <a href="README.de.md">Deutsch</a> | <a href="README.es.md">Español</a> | <a href="README.pt.md">Português</a> | <a href="README.it.md">Italiano</a> | <a href="README.ru.md">Русский</a> | <a href="README.ms.md">Bahasa Melayu</a> | <a href="README.th.md">ไทย</a></p>
 
 <p align="center">
   <img alt="Windows" src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6">
@@ -30,7 +30,7 @@
 
 ## 下载
 
-在 [Releases](../../releases) 下载 `WinShareCast-x.y.z-windows-x64.zip`，解压后运行 `WinShareCast.exe`。
+在 [Releases](https://github.com/liu294100/win-share-cast/releases) 下载 `WinShareCast-x.y.z-windows-x64.zip`，解压后运行 `WinShareCast.exe`。
 
 ## 源码运行
 
@@ -83,4 +83,4 @@ winsharecast/
 
 ## 许可证
 
-[GPL-3.0](LICENSE)。任何分发的修改版或衍生作品（包括商业用途）都必须以 GPL-3.0 开源。内置的 ffmpeg 同为 GPL 授权。
+[GPL-3.0](../LICENSE)。任何分发的修改版或衍生作品（包括商业用途）都必须以 GPL-3.0 开源。内置的 ffmpeg 同为 GPL 授权。

@@ -1,10 +1,10 @@
-<p align="center"><img src="assets/logo.png" width="96" alt="WinShareCast"></p>
+<p align="center"><img src="../assets/logo.png" width="96" alt="WinShareCast"></p>
 
 <h1 align="center">WinShareCast</h1>
 
 <p align="center">Trasmissione wireless dello schermo per Windows — su smart TV, Apple TV, Mac e Chromecast.</p>
 
-<p align="center">[English](README.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Español](README.es.md) | [Português](README.pt.md) | **Italiano** | [Русский](README.ru.md) | [Bahasa Melayu](README.ms.md) | [ไทย](README.th.md)</p>
+<p align="center"><a href="../README.md">English</a> | <a href="README.zh-CN.md">简体中文</a> | <a href="README.ja.md">日本語</a> | <a href="README.ko.md">한국어</a> | <a href="README.fr.md">Français</a> | <a href="README.de.md">Deutsch</a> | <a href="README.es.md">Español</a> | <a href="README.pt.md">Português</a> | <b>Italiano</b> | <a href="README.ru.md">Русский</a> | <a href="README.ms.md">Bahasa Melayu</a> | <a href="README.th.md">ไทย</a></p>
 
 <p align="center">
   <img alt="Windows" src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6">
@@ -30,7 +30,7 @@
 
 ## Download
 
-Scarica `WinShareCast-x.y.z-windows-x64.zip` da [Releases](../../releases), estrai ed esegui `WinShareCast.exe`.
+Scarica `WinShareCast-x.y.z-windows-x64.zip` da [Releases](https://github.com/liu294100/win-share-cast/releases), estrai ed esegui `WinShareCast.exe`.
 
 ## Dal codice sorgente
 
@@ -83,4 +83,4 @@ Esegui il push di un tag `vX.Y.Z` (uguale a `__version__`) e GitHub Actions comp
 
 ## Licenza
 
-[GPL-3.0](LICENSE). Qualsiasi modifica o opera derivata distribuita, anche per uso commerciale, deve essere rilasciata open source sotto GPL-3.0. L'ffmpeg incluso è GPL.
+[GPL-3.0](../LICENSE). Qualsiasi modifica o opera derivata distribuita, anche per uso commerciale, deve essere rilasciata open source sotto GPL-3.0. L'ffmpeg incluso è GPL.
