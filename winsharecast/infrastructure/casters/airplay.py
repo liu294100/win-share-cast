@@ -1,9 +1,10 @@
-"""AirPlay streaming (Apple TV, macOS 12+ AirPlay Receiver) via pyatv."""
+"""AirPlay streaming (Apple TV 4/4K/HD, HomePod, macOS 12+ AirPlay Receiver) via pyatv."""
 import asyncio
 import json
 import threading
+import time
 
-from winsharecast.domain import Caster, Protocol
+from winsharecast.domain import Caster, PlaybackStatus, Protocol
 from winsharecast.domain.errors import DeviceUnavailable
 from winsharecast.domain.models import StreamFormat
 from winsharecast.infrastructure.paths import config_dir
@@ -27,10 +28,12 @@ def _save(identifier: str, credentials: str) -> None:
 class AirPlayCaster(Caster):
     protocol = Protocol.AIRPLAY
     stream_format = StreamFormat.HLS
+    supports_media = True
 
     def __init__(self, device):
         super().__init__(device)
         self._atv = None
+        self._error: str | None = None
         self._loop = asyncio.new_event_loop()
         threading.Thread(target=self._loop.run_forever, daemon=True).start()
 
@@ -45,22 +48,68 @@ class AirPlayCaster(Caster):
         conf = confs[0]
         cred = _load().get(conf.identifier)
         if cred:
-            conf.set_credentials(pyatv.const.Protocol.AirPlay, cred)
+            for proto in (pyatv.const.Protocol.AirPlay, pyatv.const.Protocol.Companion):
+                conf.set_credentials(proto, cred)
         return conf
 
     async def _connect(self):
         import pyatv
-        self._atv = await pyatv.connect(await self._config(), self._loop)
+        if self._atv is None:
+            self._atv = await pyatv.connect(await self._config(), self._loop)
+
+    def _start(self, url):
+        self._error = None
+        self._run(self._connect(), timeout=20)
+
+        async def _go():
+            try:
+                await self._atv.stream.play_url(url)
+            except Exception as e:      # reported through wait_playing()
+                self._error = str(e)
+        asyncio.run_coroutine_threadsafe(_go(), self._loop)
 
     def play(self, url):
-        self._run(self._connect())
-        # play_url blocks until playback ends, keep it in the background loop
-        asyncio.run_coroutine_threadsafe(self._atv.stream.play_url(url), self._loop)
+        self._start(url)
+
+    def play_media(self, plan, title):
+        self._start(plan.url)
+
+    def wait_playing(self, timeout):
+        end = time.time() + timeout
+        while time.time() < end:
+            if self._error:
+                return False
+            try:
+                if self.status().playing:
+                    return True
+            except Exception:
+                pass
+            time.sleep(0.7)
+        return not self._error
+
+    def pause(self):
+        self._run(self._atv.remote_control.pause())
+
+    def resume(self):
+        self._run(self._atv.remote_control.play())
+
+    def seek(self, seconds):
+        self._run(self._atv.remote_control.set_position(int(seconds)))
+
+    def set_volume(self, percent):
+        self._run(self._atv.audio.set_volume(float(percent)))
+
+    def status(self):
+        p = self._run(self._atv.metadata.playing(), timeout=8)
+        return PlaybackStatus(float(p.position or 0), float(p.total_time or 0),
+                              str(p.device_state).endswith("Playing"), str(p.device_state))
 
     def stop(self):
         if self._atv:
-            self._atv.close()
-            self._atv = None
+            try:
+                self._atv.close()
+            finally:
+                self._atv = None
 
     def pair(self, pin_provider) -> bool:
         """pin_provider: callable returning the PIN shown on the device."""

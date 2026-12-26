@@ -13,6 +13,7 @@ class Settings:
     quality: str = "hd"
     fps: int = 30
     audio_device: str = ""
+    receiver_name: str = ""
 
     @classmethod
     def load(cls) -> "Settings":

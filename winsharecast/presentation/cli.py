@@ -4,13 +4,15 @@ import sys
 import time
 
 from winsharecast import __version__
-from winsharecast.application import CastService, DiscoveryService
-from winsharecast.domain import CastOptions, Protocol
+from winsharecast.application import CastService, DiscoveryService, MediaService, ReceiveService
+from winsharecast.domain import CastOptions, Protocol, ReceiverKind
 from winsharecast.domain.errors import WinShareCastError
 from winsharecast.i18n import LANGUAGES, get_translator, t
 
 
 def _pick(devices, keyword):
+    if not devices:
+        sys.exit(t("status.none"))
     if keyword is None:
         for i, d in enumerate(devices):
             print(f"  {i}. {d}")
@@ -23,28 +25,63 @@ def _pick(devices, keyword):
     sys.exit(f"Device not found: {keyword}")
 
 
-def main(argv=None):
+def _err(e: Exception) -> str:
+    return t(e.key, **e.params) if isinstance(e, WinShareCastError) else str(e)
+
+
+def _wait(on_stop):
+    try:
+        while True:
+            time.sleep(1)
+    except KeyboardInterrupt:
+        on_stop()
+        print(t("status.stopped"))
+
+
+def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="winsharecast", description="Wireless screen casting for Windows")
     p.add_argument("--version", action="version", version=__version__)
     p.add_argument("--lang", choices=list(LANGUAGES))
     sub = p.add_subparsers(dest="cmd")
     s = sub.add_parser("scan", help="list receivers")
     s.add_argument("-t", "--timeout", type=float, default=3)
+    protocols = [x.value for x in Protocol]
     c = sub.add_parser("cast", help="cast the screen")
     c.add_argument("-d", "--device", help="name keyword / IP / index")
-    c.add_argument("-p", "--protocol", choices=[x.value for x in Protocol])
+    c.add_argument("-p", "--protocol", choices=protocols)
     c.add_argument("--fps", type=int, default=30)
     c.add_argument("--quality", choices=["smooth", "standard", "hd", "ultra"], default="hd")
     c.add_argument("--audio", help="dshow audio device name")
+    m = sub.add_parser("play", help="cast a video file, link or m3u8")
+    m.add_argument("source", help="file path or http(s) URL / m3u8")
+    m.add_argument("-d", "--device")
+    m.add_argument("-p", "--protocol", choices=[x for x in protocols if x != "miracast"])
+    r = sub.add_parser("receive", help="receive casts from phones / PCs")
+    r.add_argument("kind", choices=[k.value for k in ReceiverKind])
+    r.add_argument("-n", "--name", default="WinShareCast")
     pr = sub.add_parser("pair", help="pair with an AirPlay device")
     pr.add_argument("-d", "--device")
-    a = p.parse_args(argv)
+    return p
 
+
+def main(argv=None):
+    a = build_parser().parse_args(argv)
     if a.lang:
         get_translator().set_language(a.lang)
     if a.cmd is None:
         from winsharecast.presentation.gui import run
         return run()
+
+    if a.cmd == "receive":
+        svc, kind = ReceiveService(), ReceiverKind(a.kind)
+        try:
+            svc.start(kind, a.name)
+        except WinShareCastError as e:
+            sys.exit(t("status.failed", err=_err(e)))
+        if svc.get(kind).one_shot:
+            return
+        print(t("recv.started", what=a.kind) + "  (Ctrl+C)")
+        return _wait(svc.stop_all)
 
     discovery = DiscoveryService()
     if a.cmd == "scan":
@@ -62,18 +99,22 @@ def main(argv=None):
         return
     if a.protocol:
         devices = [d for d in devices if d.protocol.value == a.protocol]
-    if not devices:
-        sys.exit(t("status.none"))
+    if a.cmd == "play":
+        devices = [d for d in devices if d.protocol is not Protocol.MIRACAST]
+        dev = _pick(devices, a.device)
+        service = MediaService()
+        try:
+            session = service.start(dev, a.source, lambda label: print(t("media.trying", method=label)))
+        except Exception as e:
+            sys.exit(t("status.failed", err=_err(e)))
+        print(t("media.playing", title=session.source.title, name=dev.name) + "  (Ctrl+C)")
+        return _wait(service.stop)
+
     dev = _pick(devices, a.device)
     service = CastService()
     try:
         service.start(dev, CastOptions(fps=a.fps, quality=a.quality, audio_device=a.audio))
-    except WinShareCastError as e:
-        sys.exit(t("status.failed", err=t(e.key, **e.params)))
+    except Exception as e:
+        sys.exit(t("status.failed", err=_err(e)))
     print(t("status.casting", name=dev.name, time="") + "  (Ctrl+C)")
-    try:
-        while True:
-            time.sleep(1)
-    except KeyboardInterrupt:
-        service.stop()
-        print(t("status.stopped"))
+    _wait(service.stop)

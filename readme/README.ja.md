@@ -28,6 +28,21 @@
 | Google Cast | Chromecast、Android TV | 2–5 s |
 | Miracast | 画面ミラーリング対応テレビ（Windows のキャストパネルを使用） | < 0.5 s |
 
+## 動画・リンク・m3u8 のキャスト
+
+ローカル動画（mp4/mkv/avi など）、Web リンク、m3u8 ストリームをキャストできます。デバイスごとに最適な形式を選び、必要なときだけ変換します。PC から一時停止・シーク・音量調整が可能です。
+
+## 受信（スマホ → PC）
+
+| 送信元 | 方法 | エンジン |
+|---|---|---|
+| iPhone / iPad 画面ミラーリング | コントロールセンター → 画面ミラーリング | UxPlay |
+| Android・iOS アプリ（Bilibili、iQiyi、YouTube など） | アプリのキャストアイコン（DLNA） | DLNA renderer + mpv |
+| Android 画面ミラーリング | USB またはワイヤレスデバッグ | scrcpy |
+| Android ワイヤレスディスプレイ | Windows「この PC へのプロジェクション」 | Miracast |
+
+> iPhone ミラーリングには Apple Bonjour が必要です（iTunes または「Bonjour Print Services for Windows」に同梱）。Google Cast の受信は不可能です（受信側プロトコルが非公開のため）。
+
 ## ダウンロード
 
 [Releases](https://github.com/liu294100/win-share-cast/releases) から `WinShareCast-x.y.z-windows-x64.zip` を取得し、解凍して `WinShareCast.exe` を実行します。
@@ -37,9 +52,7 @@
 ```bat
 git clone <repo-url> win-share-cast
 cd win-share-cast
-pip install -r requirements.txt
-winget install Gyan.FFmpeg
-python -m winsharecast
+run.bat
 ```
 
 ## コマンドライン
@@ -50,6 +63,11 @@ python -m winsharecast cast -d "Living Room" --quality hd --fps 30
 python -m winsharecast cast -p dlna
 python -m winsharecast cast --audio "Stereo Mix (Realtek(R) Audio)"
 python -m winsharecast pair -d MacBook
+python -m winsharecast play "D:\Movies\film.mkv" -d "Living Room"
+python -m winsharecast play https://example.com/live/index.m3u8
+python -m winsharecast receive airplay -n "My PC"
+python -m winsharecast receive dlna
+python -m winsharecast receive android
 python -m winsharecast --lang ja
 ```
 
@@ -65,11 +83,13 @@ python -m winsharecast --lang ja
 ```
 winsharecast/
 ├── domain/            # models, ports (interfaces), errors — no I/O
-├── application/       # use cases: DiscoveryService, CastService
+├── application/       # use cases: DiscoveryService, CastService, MediaService, ReceiveService
 ├── infrastructure/
 │   ├── discovery/     # SSDP (DLNA), mDNS (AirPlay, Google Cast)
 │   ├── streaming/     # ffmpeg screen capture + HTTP stream server
+│   ├── media/         # ffprobe, transcoding profiles, range-capable media server
 │   ├── casters/       # dlna / airplay / chromecast / miracast
+│   ├── receivers/     # UxPlay, DLNA renderer (mpv), scrcpy/adb, Miracast
 │   └── settings.py    # %APPDATA%\WinShareCast\settings.json
 ├── i18n/locales/      # 12 JSON translation files
 └── presentation/

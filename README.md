@@ -28,6 +28,21 @@
 | Google Cast | Chromecast, Android TV | 2–5 s |
 | Miracast | TVs with screen mirroring (uses Windows Cast panel) | < 0.5 s |
 
+## Video, link & m3u8 casting
+
+Cast local videos (mp4/mkv/avi/…), web links and m3u8 streams; the app picks the best format for each device and transcodes only when needed. Pause, seek and volume from the PC.
+
+## Receive (phone → PC)
+
+| Source | How | Engine |
+|---|---|---|
+| iPhone / iPad screen mirroring | Control Center → Screen Mirroring | UxPlay |
+| Android & iOS apps (Bilibili, iQiyi, Tencent Video, YouTube…) | Tap the cast icon in the app (DLNA) | DLNA renderer + mpv |
+| Android screen mirroring | USB or Wi-Fi debugging | scrcpy |
+| Android wireless display | Windows “Projecting to this PC” | Miracast |
+
+> iPhone mirroring needs Apple Bonjour (installed with iTunes or “Bonjour Print Services for Windows”). Google Cast receiving is not possible: Google does not publish the receiver protocol.
+
 ## Download
 
 Grab `WinShareCast-x.y.z-windows-x64.zip` from [Releases](https://github.com/liu294100/win-share-cast/releases), unzip and run `WinShareCast.exe`.
@@ -37,9 +52,7 @@ Grab `WinShareCast-x.y.z-windows-x64.zip` from [Releases](https://github.com/liu
 ```bat
 git clone <repo-url> win-share-cast
 cd win-share-cast
-pip install -r requirements.txt
-winget install Gyan.FFmpeg
-python -m winsharecast
+run.bat
 ```
 
 ## Command line
@@ -50,6 +63,11 @@ python -m winsharecast cast -d "Living Room" --quality hd --fps 30
 python -m winsharecast cast -p dlna
 python -m winsharecast cast --audio "Stereo Mix (Realtek(R) Audio)"
 python -m winsharecast pair -d MacBook
+python -m winsharecast play "D:\Movies\film.mkv" -d "Living Room"
+python -m winsharecast play https://example.com/live/index.m3u8
+python -m winsharecast receive airplay -n "My PC"
+python -m winsharecast receive dlna
+python -m winsharecast receive android
 python -m winsharecast --lang en
 ```
 
@@ -65,11 +83,13 @@ python -m winsharecast --lang en
 ```
 winsharecast/
 ├── domain/            # models, ports (interfaces), errors — no I/O
-├── application/       # use cases: DiscoveryService, CastService
+├── application/       # use cases: DiscoveryService, CastService, MediaService, ReceiveService
 ├── infrastructure/
 │   ├── discovery/     # SSDP (DLNA), mDNS (AirPlay, Google Cast)
 │   ├── streaming/     # ffmpeg screen capture + HTTP stream server
+│   ├── media/         # ffprobe, transcoding profiles, range-capable media server
 │   ├── casters/       # dlna / airplay / chromecast / miracast
+│   ├── receivers/     # UxPlay, DLNA renderer (mpv), scrcpy/adb, Miracast
 │   └── settings.py    # %APPDATA%\WinShareCast\settings.json
 ├── i18n/locales/      # 12 JSON translation files
 └── presentation/

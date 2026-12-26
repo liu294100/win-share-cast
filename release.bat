@@ -6,8 +6,8 @@ set "VERSION=%~1"
 if not "%~2"=="" goto usage
 
 cd /d "%ROOT%"
-echo [1/3] Fetching ffmpeg...
-powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\scripts\windows\fetch-ffmpeg.ps1"
+echo [1/3] Fetching third-party tools (ffmpeg, mpv, scrcpy, UxPlay)...
+powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\scripts\windows\fetch-tools.ps1"
 if errorlevel 1 goto failed
 
 echo [2/3] Building Windows onefile package...
