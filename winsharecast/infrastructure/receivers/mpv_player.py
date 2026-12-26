@@ -8,6 +8,7 @@ import time
 
 from winsharecast.domain.errors import ReceiverFailed, ToolNotFound
 from winsharecast.infrastructure.paths import NO_WINDOW, find_mpv
+from winsharecast.infrastructure.proxy import child_env
 
 
 class MpvPlayer:
@@ -30,8 +31,10 @@ class MpvPlayer:
             raise ToolNotFound("mpv")
         self._proc = subprocess.Popen(
             [exe, "--idle=yes", "--force-window=no", "--keep-open=no", f"--title={self.title}",
-             f"--input-ipc-server={self.pipe}", "--user-agent=Mozilla/5.0", "--hwdec=auto-safe",
-             "--no-terminal", "--osc=yes"], creationflags=NO_WINDOW,
+             f"--input-ipc-server={self.pipe}", "--hwdec=auto-safe", "--no-terminal", "--osc=yes",
+             "--autofit=75%", "--cache=yes", "--demuxer-max-bytes=200MiB", "--network-timeout=30",
+             "--stream-lavf-o=reconnect=1,reconnect_streamed=1,reconnect_delay_max=5",
+             "--ytdl=no"], creationflags=NO_WINDOW, env=child_env(),
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         end = time.time() + 5
         while time.time() < end:
@@ -63,8 +66,13 @@ class MpvPlayer:
         value = self.command("get_property", prop)
         return default if value is None else value
 
-    def load(self, url: str) -> None:
+    def load(self, url: str, user_agent: str | None = None, headers: list[str] | None = None,
+             start: float = 0.0) -> None:
         self.ensure_started()
+        if user_agent:
+            self.command("set_property", "user-agent", user_agent)
+        self.command("set_property", "http-header-fields", ",".join(h.replace(",", r"\,") for h in headers or []))
+        self.command("set_property", "start", f"{start:.3f}" if start else "none")
         self.command("loadfile", url, "replace")
         self.command("set_property", "pause", False)
 

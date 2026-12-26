@@ -51,7 +51,10 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("-p", "--protocol", choices=protocols)
     c.add_argument("--fps", type=int, default=30)
     c.add_argument("--quality", choices=["smooth", "standard", "hd", "ultra"], default="hd")
-    c.add_argument("--audio", help="dshow audio device name")
+    c.add_argument("--audio", help="dshow audio device name (default: what the PC is playing)")
+    c.add_argument("--no-audio", action="store_true", help="send the picture only")
+    c.add_argument("--monitor", type=int, default=1, help="display number (1, 2...), 0 = all displays merged")
+    sub.add_parser("displays", help="list displays")
     m = sub.add_parser("play", help="cast a video file, link or m3u8")
     m.add_argument("source", help="file path or http(s) URL / m3u8")
     m.add_argument("-d", "--device")
@@ -71,6 +74,13 @@ def main(argv=None):
     if a.cmd is None:
         from winsharecast.presentation.gui import run
         return run()
+
+    if a.cmd == "displays":
+        from winsharecast.infrastructure.display import list_monitors
+        print("  0. all displays (merged)")
+        for m in list_monitors():
+            print(f"  {m.index + 1}. {m.name}  {m.width}x{m.height} @ ({m.x},{m.y}){'  primary' if m.primary else ''}")
+        return
 
     if a.cmd == "receive":
         svc, kind = ReceiveService(), ReceiverKind(a.kind)
@@ -113,7 +123,9 @@ def main(argv=None):
     dev = _pick(devices, a.device)
     service = CastService()
     try:
-        service.start(dev, CastOptions(fps=a.fps, quality=a.quality, audio_device=a.audio))
+        service.start(dev, CastOptions(fps=a.fps, quality=a.quality, audio_device=a.audio,
+                                       monitor=a.monitor - 1 if a.monitor > 0 else -1,
+                                       system_audio=not a.no_audio))
     except Exception as e:
         sys.exit(t("status.failed", err=_err(e)))
     print(t("status.casting", name=dev.name, time="") + "  (Ctrl+C)")

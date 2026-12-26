@@ -1,5 +1,7 @@
 """iPhone / iPad / Mac screen mirroring receiver (AirPlay) powered by UxPlay (GPL-3.0)."""
 import os
+import threading
+import time
 from pathlib import Path
 
 from winsharecast.domain import Receiver, ReceiverKind
@@ -17,13 +19,17 @@ def bonjour_available(uxplay_dir: Path | None = None) -> bool:
     return any(c.is_file() for c in candidates)
 
 
-def build_args(exe, name: str) -> list[str]:
-    return [str(exe), "-n", name,
-            "-nh",            # do not append "@hostname" to the name
-            "-reg",           # remember paired clients
-            "-hls",           # in-app videos (iPhone switches from mirroring to an HLS video URL)
-            "-reset", "0",    # never drop the client on silence (paused / buffering videos)
-            "-nohold",        # a new phone replaces the current one instead of being refused
+def build_args(exe, name: str, fullscreen: bool = False, hls: bool = False) -> list[str]:
+    extra = ["-fs"] if fullscreen else []          # Alt+Enter toggles at any time
+    if hls:
+        extra.append("-hls")                       # YouTube app: PC downloads the video (needs internet/proxy)
+    return [str(exe), "-n", name, *extra,
+            "-nh",                      # do not append "@hostname" to the name
+            "-reg",                     # remember paired clients
+            "-reset", "0",              # never drop the client on silence (paused / buffering videos)
+            "-nohold",                  # a new phone replaces the current one instead of being refused
+            "-vs", "d3d11videosink",    # D3D11 output: stable when the phone rotates (d3d12 can crash)
+            "-as", "wasapisink",
             "-fps", "60"]
 
 
@@ -31,7 +37,10 @@ class UxPlayReceiver(Receiver):
     kind = ReceiverKind.AIRPLAY
 
     def __init__(self):
-        self._p = ManagedProcess()
+        self._p = ManagedProcess("uxplay")
+        self._wanted = False
+        self._name = ""
+        self.restarts = 0
 
     @property
     def running(self) -> bool:
@@ -43,7 +52,30 @@ class UxPlayReceiver(Receiver):
             raise ToolNotFound("UxPlay")
         if not bonjour_available(exe.parent):
             raise BonjourMissing()
-        self._p.launch(build_args(exe, name), cwd=str(exe.parent))
+        self._exe, self._name = exe, name
+        self._launch()
+        if not self._wanted:
+            self._wanted = True
+            threading.Thread(target=self._watchdog, daemon=True).start()
+
+    def _launch(self):
+        from winsharecast.infrastructure.proxy import child_env
+        from winsharecast.infrastructure.settings import Settings
+        st = Settings.load()
+        self._p.launch(build_args(self._exe, self._name, st.receiver_fullscreen, st.airplay_hls),
+                       cwd=str(self._exe.parent), env=child_env())
+
+    def _watchdog(self):
+        """UxPlay 1.73 aborts when a phone returns from a YouTube video to mirroring; bring it back."""
+        while self._wanted:
+            time.sleep(1.0)
+            if self._wanted and not self._p.running:
+                try:
+                    self._launch()
+                    self.restarts += 1
+                except Exception:
+                    time.sleep(3)
 
     def stop(self) -> None:
+        self._wanted = False
         self._p.kill()

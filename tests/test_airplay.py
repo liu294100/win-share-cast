@@ -81,8 +81,9 @@ class LegacyTest(unittest.TestCase):
 class UxPlayArgsTest(unittest.TestCase):
     def test_args(self):
         args = build_args("uxplay.exe", "PC")
-        for flag in ("-hls", "-nohold"):
-            self.assertIn(flag, args)
+        self.assertIn("-nohold", args)
+        self.assertNotIn("-hls", args)
+        self.assertIn("-hls", build_args("uxplay.exe", "PC", hls=True))
         self.assertEqual(args[args.index("-reset") + 1], "0")
 
 

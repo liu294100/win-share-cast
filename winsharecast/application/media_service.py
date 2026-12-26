@@ -1,12 +1,13 @@
 """Use case: cast a video / audio / m3u8 source to a receiver."""
 import logging
+import threading
 
 from winsharecast.domain import Device, MediaSource
 from winsharecast.domain.errors import InvalidSource, MediaPlaybackFailed, UnsupportedFeature, WinShareCastError
 from winsharecast.domain.models import PlaybackStatus
 from winsharecast.infrastructure.media import MediaServer
 
-from .media_planner import MediaPlanner, candidate_labels
+from .media_planner import MediaPlanner, candidate_labels, restart_label
 from .registry import caster_for
 
 log = logging.getLogger(__name__)
@@ -32,16 +33,18 @@ class MediaSession:
         self.planner = MediaPlanner(self.server)
         self.on_progress = on_progress or (lambda label: None)
         self.plan = None
+        self.info = None
+        self._lock = threading.Lock()
 
     def start(self) -> None:
-        info = self.planner.probe(self.source)
+        self.info = self.planner.probe(self.source)
         accepted = self.caster.accepted_mimes()
-        labels = candidate_labels(self.device.protocol, self.source, info, accepted)
+        labels = candidate_labels(self.device.protocol, self.source, self.info, accepted)
         last: Exception | None = None
         for label in labels:
             self.on_progress(label)
             try:
-                self.plan = self.planner.build(label, self.source, info)
+                self.plan = self.planner.build(label, self.source, self.info)
                 self.caster.play_media(self.plan, self.source.title)
                 if self.caster.wait_playing(10):
                     return
@@ -64,8 +67,12 @@ class MediaSession:
 
     # --- controls -------------------------------------------------------
     @property
+    def duration(self) -> float:
+        return float((self.plan and self.plan.duration) or (self.info and self.info.duration) or 0)
+
+    @property
     def seekable(self) -> bool:
-        return bool(self.plan and self.plan.seekable)
+        return bool(self.plan and self.plan.seekable and self.duration > 0)
 
     def pause(self):
         self.caster.pause()
@@ -73,14 +80,44 @@ class MediaSession:
     def resume(self):
         self.caster.resume()
 
-    def seek(self, seconds: float):
-        self.caster.seek(seconds)
+    def seek(self, seconds: float) -> None:
+        if not self.seekable:
+            raise UnsupportedFeature("seek")
+        seconds = max(0.0, min(float(seconds), self.duration - 1))
+        with self._lock:
+            if self.plan.native_seek:
+                try:
+                    self.caster.seek(seconds)
+                    return
+                except Exception as e:          # receiver refused (e.g. DLNA error 710): restart instead
+                    log.info("native seek failed (%s), restarting at %.1fs", e, seconds)
+            self._restart_at(seconds)
+
+    def skip(self, delta: float) -> None:
+        self.seek(self.status().position + delta)
+
+    def _restart_at(self, seconds: float) -> None:
+        label = restart_label(self.device.protocol, self.plan.label)
+        try:
+            self.caster.stop()
+        except Exception:
+            pass
+        self.server.clear()
+        self.plan = self.planner.build(label, self.source, self.info, start=seconds)
+        self.caster.play_media(self.plan, self.source.title)
+        self.caster.wait_playing(10)
 
     def set_volume(self, percent: int):
         self.caster.set_volume(percent)
 
     def status(self) -> PlaybackStatus:
-        return self.caster.status()
+        st = self.caster.status()
+        if self.plan and not self.plan.native_seek:
+            st.position += self.plan.offset
+        if self.duration:
+            st.duration = self.duration
+            st.position = min(st.position, self.duration)
+        return st
 
     def stop(self) -> None:
         try:

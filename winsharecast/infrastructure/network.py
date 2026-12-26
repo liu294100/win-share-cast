@@ -39,3 +39,18 @@ def port_open(host: str, port: int, timeout: float = 1.0) -> bool:
             return True
     except OSError:
         return False
+
+
+def public_network() -> bool:
+    """True when Windows classifies the active LAN as a Public network (firewall blocks discovery)."""
+    import subprocess
+    from winsharecast.infrastructure.paths import NO_WINDOW
+    try:
+        out = subprocess.run(["powershell", "-NoProfile", "-Command",
+                              "(Get-NetConnectionProfile | Where-Object IPv4Connectivity -ne 'NoTraffic' | "
+                              "Where-Object InterfaceAlias -notmatch 'Tailscale|ZeroTier|VPN|vEthernet' | "
+                              "Select-Object -First 1).NetworkCategory"],
+                             capture_output=True, text=True, timeout=5, creationflags=NO_WINDOW).stdout
+        return out.strip().lower() == "public"
+    except Exception:
+        return False

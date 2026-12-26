@@ -14,6 +14,13 @@ class Settings:
     fps: int = 30
     audio_device: str = ""
     receiver_name: str = ""
+    monitor: int = 0
+    screen_audio: bool = True           # send the PC's sound along with the screen
+    receiver_fullscreen: bool = False   # iPhone mirroring opens in a window (Alt+Enter toggles)
+    screen_volume: int = 100
+    airplay_hls: bool = False          # YouTube AirPlay: PC fetches the video itself (UxPlay -hls)           # 0-150 %, applied to the PC sound sent with the screen
+    proxy_enabled: bool = False         # used by YouTube-in-AirPlay, mpv and remote video sources
+    proxy: str = "127.0.0.1:7890"
 
     @classmethod
     def load(cls) -> "Settings":

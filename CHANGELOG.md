@@ -1,4 +1,15 @@
-﻿# Changelog
+# Changelog
+
+## v1.2.0
+
+- Screen casting: choose a display or all displays merged; PC sound is sent by default (WASAPI loopback) with a live volume slider (0–150%)
+- Video casting: seeking works everywhere, including the TV's own remote (seekable VOD HLS for transcoded files, DLNA time-seek, restart fallback); ⏪ / ⏩ buttons
+- Fix: screen casting to DLNA TVs crashed the stream server as soon as the TV connected
+- Receive: iPhone mirroring no longer freezes (UxPlay output pipe), opens in a window (Alt+Enter = full screen), auto-restarts if UxPlay crashes
+- Receive: app video casting (Bilibili, Tencent Video, iQiyi, Youku…) now reports playback state (UPnP eventing), stable device ID, CDN Referer handling
+- Receive: Android wireless mirroring via Windows Wireless Display (Miracast); scrcpy gains Wi-Fi discovery, pairing and USB → Wi-Fi
+- Settings: optional proxy for internet video, optional "PC downloads YouTube video" AirPlay mode (off by default: UxPlay 1.73.7 can crash when leaving a YouTube video)
+- Note: YouTube / Netflix / Disney+ / HBO Max cast buttons only target Chromecast or certified devices and never list a PC
 
 ## v1.1.0
 

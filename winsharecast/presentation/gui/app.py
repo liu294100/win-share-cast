@@ -16,6 +16,7 @@ from winsharecast.infrastructure.settings import Settings
 from . import theme as th
 from .cast_page import CastPage
 from .receive_page import ReceivePage
+from .settings_dialog import SettingsDialog
 from .widgets import PillSegment
 
 
@@ -67,6 +68,9 @@ class MainWindow(ctk.CTk):
             command=self._on_language)
         self.lang_menu.set("🌐  " + LANGUAGES[get_translator().lang])
         self.lang_menu.pack(side="right")
+        ctk.CTkButton(header, text="⚙", width=34, height=34, corner_radius=17, fg_color=th.SURFACE_2,
+                      hover_color=th.SURFACE_HOVER, text_color=th.TEXT, font=(f, 16),
+                      command=lambda: SettingsDialog(self)).pack(side="right", padx=(0, 8))
 
         pages = [t("page.cast"), t("page.receive")]
         self._page_map = dict(zip(pages, ["cast", "receive"]))
@@ -95,6 +99,9 @@ class MainWindow(ctk.CTk):
 
     def show_page(self, name):
         self.page_name = name
+        label = next((k for k, v in self._page_map.items() if v == name), None)
+        if label and self.nav.get() != label:
+            self.nav.set(label)
         for p in (self.cast_page, self.receive_page):
             if p is not None:
                 p.pack_forget()
@@ -134,7 +141,11 @@ class MainWindow(ctk.CTk):
 
     def fail(self, exc):
         self.busy(False)
-        msg = t(exc.key, **exc.params) if isinstance(exc, WinShareCastError) else (str(exc) or exc.__class__.__name__)
+        if isinstance(exc, WinShareCastError):
+            detail = exc.params.get("detail", "")
+            msg = t(f"err.{detail}") if detail in ("wireless_display_missing", "wifi_no_miracast") else t(exc.key, **exc.params)
+        else:
+            msg = str(exc) or exc.__class__.__name__
         self.status(t("status.failed", err=msg), th.DANGER)
 
     # ------------------------------------------------------------ scan
@@ -189,6 +200,23 @@ class MainWindow(ctk.CTk):
             self.cast_page._show_controls(False)
         if not silent:
             self.status(t("status.stopped"))
+
+    def settings_changed(self):
+        """Apply saved settings: refresh the audio switch and restart running receivers."""
+        from winsharecast.domain import ReceiverKind
+        if self.cast_page and self.cast_page.winfo_exists():
+            self.cast_page.audio_var.set(self.settings.screen_audio)
+        self.status(t("settings.saved"), th.SUCCESS)
+        name = self.settings.receiver_name or "WinShareCast"
+
+        def work():
+            for kind in (ReceiverKind.AIRPLAY, ReceiverKind.DLNA):
+                if self.receiving.is_running(kind):
+                    try:
+                        self.receiving.start(kind, name)
+                    except Exception as e:
+                        self.after(0, self.fail, e)
+        threading.Thread(target=work, daemon=True).start()
 
     def _on_language(self, name):
         code = next(k for k, v in LANGUAGES.items() if v == name)

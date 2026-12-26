@@ -73,15 +73,29 @@ class ReceiverCard(Card):
                      text_color=color, font=(font, 22)).grid(row=0, column=0, rowspan=2, padx=(16, 14), pady=14)
         ctk.CTkLabel(self, text=title, anchor="w", text_color=th.TEXT,
                      font=(font, 15, "bold")).grid(row=0, column=1, sticky="sw", pady=(14, 0))
-        ctk.CTkLabel(self, text=desc, anchor="w", justify="left", text_color=th.MUTED, wraplength=400,
-                     font=(font, 12)).grid(row=1, column=1, sticky="nw", pady=(2, 14))
+        self.desc = ctk.CTkLabel(self, text=desc, anchor="w", justify="left", text_color=th.MUTED, wraplength=400,
+                                 font=(font, 12))
+        self.desc.grid(row=1, column=1, sticky="nw", pady=(2, 14))
+        self.bind("<Configure>", self._rewrap)
         self.chip = ctk.CTkLabel(self, text="", corner_radius=8, height=22, font=(font, 11, "bold"))
         self.chip.grid(row=0, column=2, padx=(8, 4), pady=(14, 0), sticky="e")
         self.btn = ctk.CTkButton(self, text="", width=100, height=34, corner_radius=17, font=(font, 12, "bold"),
                                  command=on_toggle)
         self.btn.grid(row=1, column=2, padx=(8, 16), pady=(0, 14), sticky="e")
-        self.extra = ctk.CTkFrame(self, fg_color="transparent")
-        self.extra.grid(row=2, column=0, columnspan=3, sticky="ew", padx=16, pady=(0, 0))
+        self._extra = None
+
+    @property
+    def extra(self):
+        """Optional area under the card, created on first use (an empty frame would add 200px)."""
+        if self._extra is None:
+            self._extra = ctk.CTkFrame(self, fg_color="transparent")
+            self._extra.grid(row=2, column=0, columnspan=3, sticky="ew", padx=16)
+        return self._extra
+
+    def _rewrap(self, event):
+        width = max(220, int(event.width / self._get_widget_scaling()) - 250)
+        if abs(width - self.desc.cget("wraplength")) > 8:
+            self.desc.configure(wraplength=width)
 
     def set_state(self, running: bool, on_text: str, off_text: str, start_text: str, stop_text: str):
         if running:

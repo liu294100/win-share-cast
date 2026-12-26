@@ -1,7 +1,8 @@
 """Use case: let phones and other computers cast to this PC."""
 from winsharecast.domain import Receiver, ReceiverKind
 from winsharecast.infrastructure.receivers import (AndroidReceiver, DlnaRenderer, MiracastReceiver,
-                                                  UxPlayReceiver, adb_connect, adb_devices, adb_pair)
+                                                  UxPlayReceiver, adb_connect, adb_devices, adb_mdns, adb_pair,
+                                                  adb_wifi_from_usb, auto_connect)
 
 FACTORIES = {
     ReceiverKind.AIRPLAY: UxPlayReceiver,
@@ -56,3 +57,16 @@ class ReceiveService:
     @staticmethod
     def android_pair(address: str, code: str) -> str:
         return adb_pair(address, code)
+
+    @staticmethod
+    def android_discover() -> dict[str, list[str]]:
+        """Phones on the LAN with Wireless debugging open (pairing / connect addresses)."""
+        return adb_mdns()
+
+    @staticmethod
+    def android_auto_connect() -> list[str]:
+        return auto_connect()
+
+    @staticmethod
+    def android_usb_to_wifi(serial: str) -> str:
+        return adb_wifi_from_usb(serial)

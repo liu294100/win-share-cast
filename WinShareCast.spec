@@ -4,7 +4,7 @@ from PyInstaller.utils.hooks import collect_all
 datas = [("assets", "assets"), ("winsharecast/i18n/locales", "winsharecast/i18n/locales")]
 binaries = []
 hiddenimports = []
-for pkg in ("customtkinter", "zeroconf", "pyatv", "pychromecast"):
+for pkg in ("customtkinter", "zeroconf", "pyatv", "pychromecast", "pyaudiowpatch"):
     d, b, h = collect_all(pkg)
     datas += d; binaries += b; hiddenimports += h
 

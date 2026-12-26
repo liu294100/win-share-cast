@@ -7,10 +7,11 @@ UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) WinShareCast/1.0"
 AUDIO = ["-c:a", "aac", "-b:a", "192k", "-ac", "2"]
 
 
-def input_args(source: MediaSource) -> list[str]:
+def input_args(source: MediaSource, start: float = 0.0) -> list[str]:
+    args = ["-ss", f"{start:.3f}"] if start > 0 else []
     if not source.is_remote:
-        return []
-    args = ["-user_agent", UA]
+        return args
+    args += ["-user_agent", UA]
     if source.uri.lower().startswith(("http://", "https://")):
         args += ["-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5"]
     return args
@@ -54,6 +55,15 @@ def ps_args(info: MediaInfo) -> list[str]:
 def fmp4_args(info: MediaInfo) -> list[str]:
     """Fragmented MP4 stream (Chromecast)."""
     return _codecs(info) + ["-movflags", "frag_keyframe+empty_moov+default_base_moof", "-f", "mp4"]
+
+
+def vod_hls_args(info: MediaInfo, outdir: str, first: int, start: float, seg: float) -> list[str]:
+    """Segments for VodHls: always re-encoded so keyframes sit exactly on segment boundaries."""
+    return _codecs(info, force_transcode=True) + [
+        "-force_key_frames", f"expr:gte(t,n_forced*{seg})", "-output_ts_offset", f"{start:.3f}",
+        "-f", "hls", "-hls_time", f"{seg}", "-hls_list_size", "0", "-start_number", str(first),
+        "-hls_flags", "temp_file+independent_segments",
+        "-hls_segment_filename", os.path.join(outdir, "seg%05d.ts"), os.path.join(outdir, "ffmpeg.m3u8")]
 
 
 def hls_args(info: MediaInfo, outdir: str) -> list[str]:

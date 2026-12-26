@@ -6,10 +6,11 @@ from tkinter import filedialog
 
 import customtkinter as ctk
 
-from winsharecast.domain import CastOptions, Protocol
+from winsharecast.domain import ALL_MONITORS, CastOptions, Protocol
 from winsharecast.domain.errors import WinShareCastError
 from winsharecast.domain.timefmt import fmt_time
 from winsharecast.i18n import t
+from winsharecast.infrastructure.display import list_monitors
 
 from . import theme as th
 from .widgets import DeviceCard, PillSegment, style_entry
@@ -70,10 +71,16 @@ class CastPage(ctk.CTkFrame):
                       command=self._browse).pack(side="left", padx=(8, 0))
 
         self.controls = ctk.CTkFrame(self.media_panel, fg_color="transparent")
+        skip_style = dict(width=40, height=34, corner_radius=17, font=(f, 12), fg_color=th.SURFACE_2,
+                          hover_color=th.SURFACE_HOVER, text_color=th.TEXT)
+        self.back_btn = ctk.CTkButton(self.controls, text="⏪", command=lambda: self._skip(-15), **skip_style)
+        self.back_btn.pack(side="left", padx=(0, 4))
         self.play_btn = ctk.CTkButton(self.controls, text="⏸", width=40, height=34, corner_radius=17,
                                       fg_color=th.ACCENT, hover_color=th.ACCENT_HOVER, font=(f, 14),
                                       command=self._toggle_pause)
         self.play_btn.pack(side="left")
+        self.fwd_btn = ctk.CTkButton(self.controls, text="⏩", command=lambda: self._skip(30), **skip_style)
+        self.fwd_btn.pack(side="left", padx=(4, 0))
         self.pos_lbl = ctk.CTkLabel(self.controls, text="0:00:00", width=60, text_color=th.MUTED, font=(f, 12))
         self.pos_lbl.pack(side="left", padx=(8, 0))
         self.seek = ctk.CTkSlider(self.controls, from_=0, to=1, height=16, progress_color=th.ACCENT,
@@ -93,17 +100,47 @@ class CastPage(ctk.CTkFrame):
 
         # --- screen options -----------------------------------------------------
         self.opts = ctk.CTkFrame(self, fg_color=th.SURFACE, corner_radius=16, border_width=1, border_color=th.BORDER)
-        ctk.CTkLabel(self.opts, text=t("label.quality"), text_color=th.MUTED, font=(f, 12)).pack(
-            side="left", padx=(18, 10), pady=14)
+        r1 = ctk.CTkFrame(self.opts, fg_color="transparent")
+        r1.pack(fill="x", padx=18, pady=(12, 6))
+        r2 = ctk.CTkFrame(self.opts, fg_color="transparent")
+        r2.pack(fill="x", padx=18, pady=(0, 12))
+        ctk.CTkLabel(r1, text=t("label.quality"), text_color=th.MUTED, font=(f, 12)).pack(side="left", padx=(0, 10))
         q_labels = [t(f"q.{q}") for q in QUALITIES]
         self._q_map = dict(zip(q_labels, QUALITIES))
-        self.quality = PillSegment(self.opts, q_labels, f, command=lambda v: self.app.save(quality=self._q_map[v]))
+        self.quality = PillSegment(r1, q_labels, f, command=lambda v: self.app.save(quality=self._q_map[v]))
         self.quality.set(q_labels[QUALITIES.index(s.quality)] if s.quality in QUALITIES else q_labels[2])
         self.quality.pack(side="left")
-        ctk.CTkLabel(self.opts, text=t("label.fps"), text_color=th.MUTED, font=(f, 12)).pack(side="left", padx=(24, 10))
-        self.fps = PillSegment(self.opts, FPS, f, command=lambda v: self.app.save(fps=int(v)))
+        ctk.CTkLabel(r1, text=t("label.fps"), text_color=th.MUTED, font=(f, 12)).pack(side="left", padx=(24, 10))
+        self.fps = PillSegment(r1, FPS, f, command=lambda v: self.app.save(fps=int(v)))
         self.fps.set(str(s.fps) if str(s.fps) in FPS else "30")
         self.fps.pack(side="left")
+
+        ctk.CTkLabel(r2, text=t("label.display"), text_color=th.MUTED, font=(f, 12)).pack(side="left", padx=(0, 10))
+        self.monitors = list_monitors()
+        names = [t("display.all")] + [
+            t("display.item", n=m.index + 1, w=m.width, h=m.height) + (" ★" if m.primary else "") for m in self.monitors]
+        self._mon_map = dict(zip(names, [ALL_MONITORS] + [m.index for m in self.monitors]))
+        self.monitor = ctk.CTkOptionMenu(
+            r2, values=names, width=210, height=32, corner_radius=16, font=(f, 12),
+            fg_color=th.SURFACE_2, button_color=th.SURFACE_2, button_hover_color=th.SURFACE_HOVER,
+            dropdown_fg_color=th.SURFACE, dropdown_hover_color=th.SURFACE_HOVER, text_color=th.TEXT,
+            command=lambda v: self.app.save(monitor=self._mon_map[v]))
+        current = next((k for k, v in self._mon_map.items() if v == s.monitor), names[1] if len(names) > 1 else names[0])
+        self.monitor.set(current)
+        self.monitor.pack(side="left")
+        self.audio_var = ctk.BooleanVar(value=s.screen_audio)
+        ctk.CTkSwitch(r2, text=t("label.audio"), variable=self.audio_var, font=(f, 12), text_color=th.TEXT,
+                      progress_color=th.ACCENT, fg_color=th.SURFACE_2, button_color="white",
+                      command=lambda: self.app.save(screen_audio=self.audio_var.get())).pack(side="left", padx=(24, 0))
+        ctk.CTkLabel(r2, text="🔊", font=(f, 13)).pack(side="left", padx=(14, 4))
+        self.screen_vol = ctk.CTkSlider(r2, from_=0, to=150, number_of_steps=30, width=110, height=16,
+                                        progress_color=th.ACCENT, button_color=th.ACCENT,
+                                        button_hover_color=th.ACCENT_HOVER, fg_color=th.SURFACE_2,
+                                        command=self._on_screen_volume)
+        self.screen_vol.set(s.screen_volume)
+        self.screen_vol.pack(side="left")
+        self.vol_lbl = ctk.CTkLabel(r2, text=f"{s.screen_volume}%", width=42, text_color=th.MUTED, font=(f, 12))
+        self.vol_lbl.pack(side="left", padx=(4, 0))
         self._layout_bottom()
 
     def _layout_bottom(self):
@@ -160,6 +197,16 @@ class CastPage(ctk.CTkFrame):
             c.set_selected(c is card)
 
     # ------------------------------------------------------------ casting
+    def _on_screen_volume(self, value):
+        v = int(value)
+        self.vol_lbl.configure(text=f"{v}%")
+        self.app.settings.screen_volume = v
+        if self.app.casting.current:
+            self.app.casting.current.set_volume(v)
+        if getattr(self, "_vol_job", None):
+            self.after_cancel(self._vol_job)
+        self._vol_job = self.after(400, lambda: self.app.save(screen_volume=v))
+
     def _browse(self):
         path = filedialog.askopenfilename(filetypes=VIDEO_TYPES)
         if path:
@@ -174,7 +221,8 @@ class CastPage(ctk.CTkFrame):
 
     def _cast_screen(self, device):
         s = self.app.settings
-        opts = CastOptions(fps=s.fps, quality=s.quality, audio_device=s.audio_device or None)
+        opts = CastOptions(fps=s.fps, quality=s.quality, audio_device=s.audio_device or None, monitor=s.monitor,
+                           system_audio=s.screen_audio, volume=s.screen_volume)
         self.app.stop_everything(silent=True)
         self.app.status(t("status.connecting", name=device.name), th.ACCENT)
         self.app.busy(True)
@@ -222,7 +270,9 @@ class CastPage(ctk.CTkFrame):
         self.app.stop_btn.configure(state="normal")
         self._show_controls(True)
         self.play_btn.configure(text="⏸")
-        self.seek.configure(state="normal" if session.seekable else "disabled")
+        state = "normal" if session.seekable else "disabled"
+        for w in (self.seek, self.back_btn, self.fwd_btn):
+            w.configure(state=state)
         self._poll()
 
     # ------------------------------------------------------------ controls
@@ -243,11 +293,33 @@ class CastPage(ctk.CTkFrame):
         threading.Thread(target=work, daemon=True).start()
 
     def _commit_seek(self, _event):
-        self._seeking = False
         session = self.app.media.current
         if session and session.seekable:
-            target = self.seek.get()
-            threading.Thread(target=lambda: self._safe(session.seek, target), daemon=True).start()
+            self._run_seek(session.seek, self.seek.get())
+        else:
+            self._seeking = False
+
+    def _skip(self, delta):
+        session = self.app.media.current
+        if session and session.seekable:
+            self._seeking = True
+            target = max(0.0, min(self.seek.get() + delta, session.duration - 1))
+            self.seek.set(target)
+            self.pos_lbl.configure(text=fmt_time(target))
+            self._run_seek(session.seek, target)
+
+    def _run_seek(self, fn, target):
+        self.app.status(t("media.seeking", time=fmt_time(target)), th.ACCENT)
+
+        def work():
+            try:
+                fn(target)
+            except Exception as e:
+                self.app.after(0, self.app.fail, e)
+            finally:
+                time.sleep(1.5)                 # let the receiver report the new position first
+                self._seeking = False
+        threading.Thread(target=work, daemon=True).start()
 
     def _on_volume(self, value):
         session = self.app.media.current
@@ -278,6 +350,8 @@ class CastPage(ctk.CTkFrame):
         if session is not self.app.media.current or not self.winfo_exists():
             return
         if st and not self._seeking:
+            if self.app.status_lbl.cget("text").startswith(t("media.seeking", time="").split("{")[0][:4]):
+                self.app.status(t("media.playing", title=session.source.title, name=session.device.name), th.SUCCESS)
             dur = max(st.duration, 1.0)
             self.seek.configure(to=dur)
             self.seek.set(min(st.position, dur))

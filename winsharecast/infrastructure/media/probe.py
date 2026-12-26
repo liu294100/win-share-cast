@@ -4,6 +4,7 @@ import subprocess
 
 from winsharecast.domain import MediaInfo, MediaSource
 from winsharecast.infrastructure.paths import NO_WINDOW, find_ffprobe
+from winsharecast.infrastructure.proxy import child_env
 
 from .profiles import UA
 
@@ -38,7 +39,7 @@ def probe(source: MediaSource, timeout: float = 12) -> MediaInfo:
         cmd += ["-user_agent", UA]
     cmd.append(source.uri)
     try:
-        res = subprocess.run(cmd, capture_output=True, timeout=timeout, creationflags=NO_WINDOW)
+        res = subprocess.run(cmd, capture_output=True, timeout=timeout, creationflags=NO_WINDOW, env=child_env())
         return parse_probe(json.loads(res.stdout or b"{}"))
     except Exception:
         return MediaInfo()

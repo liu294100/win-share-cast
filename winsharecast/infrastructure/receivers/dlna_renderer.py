@@ -1,23 +1,53 @@
-"""A DLNA/UPnP MediaRenderer so phone apps (Bilibili, iQiyi, Tencent Video, BubbleUPnP, Kodi...)
-can cast videos to this PC. Playback is done by mpv."""
+
+"""A DLNA/UPnP MediaRenderer so phone apps can cast videos to this PC; mpv plays them.
+
+Compatibility notes (what Chinese video apps such as Bilibili / Tencent Video / iQiyi / Youku and
+generic DLNA controllers expect):
+* a stable UDN across restarts (apps cache devices), a device icon and DLNA DMR-1.50 tag;
+* GENA eventing: SUBSCRIBE must return a SID and the renderer must push LastChange NOTIFYs with
+  TransportState / position, otherwise many apps think the cast failed and do nothing;
+* CDN anti-hotlinking: send the app's Referer / User-Agent when fetching the video.
+
+Apps whose casting is DRM-protected or uses a private protocol (Netflix, HBO Max, Disney+,
+and YouTube's own Cast) cannot be received by any third-party DLNA/AirPlay receiver.
+"""
 import logging
 import re
 import socket
 import struct
 import threading
+import time
 import uuid as uuidlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from xml.sax.saxutils import escape
 
+import requests
+
 from winsharecast.domain import Receiver, ReceiverKind
 from winsharecast.domain.timefmt import fmt_time, parse_time
 from winsharecast.infrastructure.network import local_ip, local_ips
+from winsharecast.infrastructure.paths import config_dir, resource_dir
 
 from . import upnp_xml as ux
 from .mpv_player import MpvPlayer
+from .site_headers import headers_for
 
 log = logging.getLogger(__name__)
 SSDP_GROUP, SSDP_PORT = "239.255.255.250", 1900
+MEDIA_RENDERER = "urn:schemas-upnp-org:device:MediaRenderer:1"
+SERVICE_TYPES = {"AVTransport": ux.AV, "RenderingControl": ux.RC, "ConnectionManager": ux.CM}
+
+
+def stable_uuid() -> str:
+    f = config_dir() / "renderer_uuid.txt"
+    try:
+        value = f.read_text(encoding="utf-8").strip()
+        uuidlib.UUID(value)
+        return value
+    except (OSError, ValueError):
+        value = str(uuidlib.uuid4())
+        f.write_text(value, encoding="utf-8")
+        return value
 
 
 def soap_action(header: str | None) -> str:
@@ -28,7 +58,8 @@ def soap_args(body: bytes) -> dict[str, str]:
     text = body.decode("utf-8", "ignore")
     args = {}
     for m in re.finditer(r"<(?:\w+:)?(\w+)(?:\s[^>]*)?>([^<]*)</(?:\w+:)?\1>", text):
-        args[m.group(1)] = m.group(2)
+        args[m.group(1)] = (m.group(2).replace("&lt;", "<").replace("&gt;", ">")
+                            .replace("&quot;", '"').replace("&apos;", "'").replace("&amp;", "&"))
     return args
 
 
@@ -48,22 +79,33 @@ def soap_fault(code: int = 401, text: str = "Invalid Action") -> bytes:
             f'<errorDescription>{text}</errorDescription></UPnPError></detail></s:Fault></s:Body></s:Envelope>').encode()
 
 
+class _Subscription:
+    def __init__(self, service: str, callbacks: list[str], timeout: int):
+        self.sid = f"uuid:{uuidlib.uuid4()}"
+        self.service, self.callbacks = service, callbacks
+        self.expires = time.time() + timeout
+        self.seq = 0
+
+
 class DlnaRenderer(Receiver):
     kind = ReceiverKind.DLNA
 
     def __init__(self):
-        self.uuid = str(uuidlib.uuid4())
+        self.uuid = stable_uuid()
         self.name = "WinShareCast"
         self.player = MpvPlayer()
         self.uri = self.meta = ""
         self.volume = 100
         self.muted = False
-        self.state = "NO_MEDIA_PRESENT"
         self.loaded = ""
+        self.port = 0
         self._running = False
         self._httpd = None
         self._sock = None
         self._stop = threading.Event()
+        self._subs: dict[str, _Subscription] = {}
+        self._subs_lock = threading.Lock()
+        self._last_state = ""
 
     @property
     def running(self) -> bool:
@@ -80,6 +122,7 @@ class DlnaRenderer(Receiver):
         self.port = self._httpd.server_address[1]
         threading.Thread(target=self._httpd.serve_forever, daemon=True).start()
         self._start_ssdp()
+        threading.Thread(target=self._event_loop, daemon=True).start()
         self._running = True
 
     def stop(self) -> None:
@@ -92,14 +135,15 @@ class DlnaRenderer(Receiver):
             self._sock.close()
         if self._httpd:
             self._httpd.shutdown()
+            self._httpd.server_close()
         self.player.quit()
-        self.state, self.uri, self.loaded = "NO_MEDIA_PRESENT", "", ""
+        self.uri = self.loaded = ""
+        self._subs.clear()
 
     # ------------------------------------------------------------ ssdp
     def _target_list(self):
         u = f"uuid:{self.uuid}"
-        mr = "urn:schemas-upnp-org:device:MediaRenderer:1"
-        return [("upnp:rootdevice", f"{u}::upnp:rootdevice"), (u, u), (mr, f"{u}::{mr}"),
+        return [("upnp:rootdevice", f"{u}::upnp:rootdevice"), (u, u), (MEDIA_RENDERER, f"{u}::{MEDIA_RENDERER}"),
                 (ux.AV, f"{u}::{ux.AV}"), (ux.RC, f"{u}::{ux.RC}"), (ux.CM, f"{u}::{ux.CM}")]
 
     def _start_ssdp(self) -> None:
@@ -117,16 +161,15 @@ class DlnaRenderer(Receiver):
         threading.Thread(target=self._ssdp_loop, daemon=True).start()
         threading.Thread(target=self._announce_loop, daemon=True).start()
 
-    def _location(self, peer_ip: str) -> str:
+    def _ip_for(self, peer_ip: str) -> str:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         try:
             s.connect((peer_ip, 9))
-            ip = s.getsockname()[0]
+            return s.getsockname()[0]
         except OSError:
-            ip = local_ip()
+            return local_ip()
         finally:
             s.close()
-        return f"http://{ip}:{self.port}/desc.xml"
 
     def _ssdp_loop(self) -> None:
         while not self._stop.is_set():
@@ -141,10 +184,11 @@ class DlnaRenderer(Receiver):
                 continue
             st = re.search(r"^ST:\s*(.+)$", text, re.I | re.M)
             st = st.group(1).strip() if st else ""
+            location = f"http://{self._ip_for(addr[0])}:{self.port}/desc.xml"
             for target, usn in self._target_list():
                 if st in ("ssdp:all", target):
                     resp = ("HTTP/1.1 200 OK\r\nCACHE-CONTROL: max-age=1800\r\nEXT:\r\n"
-                            f"LOCATION: {self._location(addr[0])}\r\nSERVER: Windows/10 UPnP/1.0 WinShareCast/1.0\r\n"
+                            f"LOCATION: {location}\r\nSERVER: Windows/10 UPnP/1.0 WinShareCast/1.0\r\n"
                             f"ST: {target}\r\nUSN: {usn}\r\n\r\n").encode()
                     try:
                         self._sock.sendto(resp, addr)
@@ -174,20 +218,110 @@ class DlnaRenderer(Receiver):
             finally:
                 s.close()
 
+    # ------------------------------------------------------------ GENA eventing
+    def subscribe(self, service: str, callback_header: str, timeout_header: str, sid: str | None) -> _Subscription | None:
+        m = re.search(r"Second-(\d+)", timeout_header or "")
+        timeout = max(60, min(int(m.group(1)) if m else 1800, 3600))
+        with self._subs_lock:
+            if sid:                                        # renewal
+                sub = self._subs.get(sid)
+                if sub:
+                    sub.expires = time.time() + timeout
+                return sub
+            callbacks = re.findall(r"<([^>]+)>", callback_header or "")
+            if not callbacks:
+                return None
+            sub = _Subscription(service, callbacks, timeout)
+            self._subs[sub.sid] = sub
+        threading.Thread(target=self._send_event, args=(sub, self._initial_event(service)), daemon=True).start()
+        return sub
+
+    def unsubscribe(self, sid: str) -> None:
+        with self._subs_lock:
+            self._subs.pop(sid, None)
+
+    def _initial_event(self, service: str) -> str:
+        if service == "RenderingControl":
+            return ux.last_change(ux.RCS_EVENT_NS, {"Volume": self.volume, "Mute": int(self.muted)})
+        if service == "AVTransport":
+            return ux.last_change(ux.AVT_EVENT_NS, self._av_event_values())
+        return ""
+
+    def _av_event_values(self) -> dict:
+        p = self.player
+        return {"TransportState": self._transport_state(), "TransportStatus": "OK",
+                "CurrentTrackURI": self.uri, "AVTransportURI": self.uri,
+                "CurrentTrackDuration": fmt_time(p.get("duration", 0) or 0) if self.loaded else "00:00:00",
+                "CurrentMediaDuration": fmt_time(p.get("duration", 0) or 0) if self.loaded else "00:00:00",
+                "RelativeTimePosition": fmt_time(p.get("time-pos", 0) or 0) if self.loaded else "00:00:00",
+                "CurrentTransportActions": "Play,Pause,Stop,Seek"}
+
+    def _send_event(self, sub: _Subscription, event_xml: str) -> None:
+        if not event_xml:
+            return
+        body = ux.propertyset(event_xml)
+        headers = {"Content-Type": 'text/xml; charset="utf-8"', "NT": "upnp:event", "NTS": "upnp:propchange",
+                   "SID": sub.sid, "SEQ": str(sub.seq)}
+        sub.seq += 1
+        for url in sub.callbacks:
+            try:
+                requests.request("NOTIFY", url, data=body, headers=headers, timeout=3)
+                return
+            except requests.RequestException:
+                continue
+
+    def publish(self, service: str = "AVTransport") -> None:
+        event = self._initial_event(service)
+        now = time.time()
+        with self._subs_lock:
+            for sid in [s for s, sub in self._subs.items() if sub.expires < now]:
+                del self._subs[sid]
+            targets = [s for s in self._subs.values() if s.service == service]
+        for sub in targets:
+            threading.Thread(target=self._send_event, args=(sub, event), daemon=True).start()
+
+    def _event_loop(self) -> None:
+        """Push AVTransport state changes, plus a position tick every 2s while playing."""
+        tick = 0
+        while not self._stop.wait(1.0):
+            if not self._subs:
+                continue
+            state = self._transport_state()
+            tick += 1
+            if state != self._last_state or (state == "PLAYING" and tick % 2 == 0):
+                self._last_state = state
+                self.publish("AVTransport")
+
     # ------------------------------------------------------------ actions
     def _transport_state(self) -> str:
         if not self.loaded:
-            return "NO_MEDIA_PRESENT"
-        if self.player.get("idle-active", True):
+            return "NO_MEDIA_PRESENT" if not self.uri else "STOPPED"
+        if not self.player.alive:
             return "STOPPED"
-        return "PAUSED_PLAYBACK" if self.player.get("pause", False) else "PLAYING"
+        if self.player.get("idle-active", True):
+            # mpv is idle right after loadfile while it opens the network stream
+            return "TRANSITIONING" if self.player.get("path") is None and self.loaded else "STOPPED"
+        if self.player.get("pause", False):
+            return "PAUSED_PLAYBACK"
+        return "TRANSITIONING" if self.player.get("paused-for-cache", False) else "PLAYING"
+
+    def _load(self, url: str, start: float = 0.0) -> None:
+        ua, extra = headers_for(url)
+        self.player.load(url, ua, extra, start)
+        self.loaded = url
 
     def handle(self, service: str, action: str, a: dict) -> dict | None:
         """Returns response values, or None for an unknown action."""
         if service == "AVTransport":
-            return self._av(action, a)
+            out = self._av(action, a)
+            if out is not None and action in ("SetAVTransportURI", "Play", "Pause", "Stop", "Seek"):
+                self.publish("AVTransport")
+            return out
         if service == "RenderingControl":
-            return self._rc(action, a)
+            out = self._rc(action, a)
+            if out is not None and action.startswith("Set"):
+                self.publish("RenderingControl")
+            return out
         if service == "ConnectionManager":
             return {"GetProtocolInfo": {"Source": "", "Sink": ux.SINK},
                     "GetCurrentConnectionIDs": {"ConnectionIDs": "0"},
@@ -201,14 +335,11 @@ class DlnaRenderer(Receiver):
         if action == "SetAVTransportURI":
             self.uri, self.meta = a.get("CurrentURI", ""), a.get("CurrentURIMetaData", "")
             if self.uri:
-                p.load(self.uri)
-                p.command("set_property", "pause", False)
-                self.loaded = self.uri
+                self._load(self.uri)       # most apps never send Play after SetAVTransportURI
             return {}
         if action == "Play":
             if self.uri and self.loaded != self.uri:
-                p.load(self.uri)
-                self.loaded = self.uri
+                self._load(self.uri)
             p.command("set_property", "pause", False)
             return {}
         if action == "Pause":
@@ -219,8 +350,9 @@ class DlnaRenderer(Receiver):
             self.loaded = ""
             return {}
         if action == "Seek":
-            if a.get("Unit") in ("REL_TIME", "ABS_TIME"):
-                p.command("seek", parse_time(a.get("Target", "0")), "absolute")
+            unit, target = a.get("Unit", ""), a.get("Target", "0")
+            if unit in ("REL_TIME", "ABS_TIME", "X_DLNA_REL_BYTE") or ":" in target:
+                p.command("seek", parse_time(target), "absolute")
             return {}
         if action in ("Next", "Previous", "SetNextAVTransportURI"):
             return {}
@@ -231,7 +363,7 @@ class DlnaRenderer(Receiver):
             pos = fmt_time(p.get("time-pos", 0) or 0)
             dur = fmt_time(p.get("duration", 0) or 0)
             return {"Track": 1, "TrackDuration": dur, "TrackMetaData": self.meta, "TrackURI": self.uri,
-                    "RelTime": pos, "AbsTime": pos, "RelCount": 0, "AbsCount": 0}
+                    "RelTime": pos, "AbsTime": pos, "RelCount": 2147483647, "AbsCount": 2147483647}
         if action == "GetMediaInfo":
             return {"NrTracks": 1, "MediaDuration": fmt_time(p.get("duration", 0) or 0), "CurrentURI": self.uri,
                     "CurrentURIMetaData": self.meta, "NextURI": "", "NextURIMetaData": "",
@@ -264,7 +396,7 @@ class DlnaRenderer(Receiver):
     # ------------------------------------------------------------ http
     def _handler(self):
         outer = self
-        types = {"AVTransport": ux.AV, "RenderingControl": ux.RC, "ConnectionManager": ux.CM}
+        icon_path = resource_dir() / "assets" / "logo.png"
 
         class H(BaseHTTPRequestHandler):
             protocol_version = "HTTP/1.1"
@@ -276,16 +408,24 @@ class DlnaRenderer(Receiver):
                 self.send_response(code)
                 self.send_header("Content-Type", ctype)
                 self.send_header("Content-Length", str(len(body)))
+                self.send_header("Server", "Windows/10 UPnP/1.0 WinShareCast/1.0")
                 for k, v in (extra or {}).items():
                     self.send_header(k, v)
                 self.end_headers()
                 self.wfile.write(body)
+
+            def _service(self, suffix):
+                m = re.fullmatch(rf"/(\w+)/{suffix}", self.path.split("?")[0])
+                return m.group(1) if m and m.group(1) in SERVICE_TYPES else None
 
             def do_GET(self):
                 path = self.path.split("?")[0]
                 if path == "/desc.xml":
                     host = self.headers.get("Host", f"{local_ip()}:{outer.port}")
                     self._send(200, ux.device_description(outer.name, outer.uuid, f"http://{host}/").encode())
+                    return
+                if path == "/icon.png" and icon_path.is_file():
+                    self._send(200, icon_path.read_bytes(), "image/png")
                     return
                 m = re.fullmatch(r"/(\w+)/scpd\.xml", path)
                 if m and m.group(1) in ux.SCPD:
@@ -294,19 +434,29 @@ class DlnaRenderer(Receiver):
                 self._send(404)
 
             def do_SUBSCRIBE(self):
-                self._send(200, b"", extra={"SID": f"uuid:{uuidlib.uuid4()}", "TIMEOUT": "Second-1800"})
+                service = self._service("event")
+                if not service:
+                    self._send(404)
+                    return
+                sub = outer.subscribe(service, self.headers.get("CALLBACK", ""), self.headers.get("TIMEOUT", ""),
+                                      self.headers.get("SID"))
+                if not sub:
+                    self._send(412)
+                    return
+                timeout = max(1, int(sub.expires - time.time()))
+                self._send(200, b"", extra={"SID": sub.sid, "TIMEOUT": f"Second-{timeout}"})
 
             def do_UNSUBSCRIBE(self):
+                outer.unsubscribe(self.headers.get("SID", ""))
                 self._send(200)
 
             def do_POST(self):
                 length = int(self.headers.get("Content-Length", 0) or 0)
                 body = self.rfile.read(length) if length else b""
-                m = re.fullmatch(r"/(\w+)/control", self.path.split("?")[0])
-                if not m or m.group(1) not in types:
+                service = self._service("control")
+                if not service:
                     self._send(404)
                     return
-                service = m.group(1)
                 action = soap_action(self.headers.get("SOAPAction"))
                 try:
                     values = outer.handle(service, action, soap_args(body))
@@ -316,6 +466,6 @@ class DlnaRenderer(Receiver):
                 if values is None:
                     self._send(500, soap_fault())
                 else:
-                    self._send(200, soap_response(action, types[service], values))
+                    self._send(200, soap_response(action, SERVICE_TYPES[service], values))
 
         return H

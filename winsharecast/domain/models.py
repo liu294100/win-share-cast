@@ -49,12 +49,34 @@ class Device:
 QUALITY_BITRATE = {"smooth": "2M", "standard": "4M", "hd": "6M", "ultra": "10M"}
 
 
+@dataclass(frozen=True)
+class Monitor:
+    index: int
+    name: str
+    x: int
+    y: int
+    width: int
+    height: int
+    primary: bool = False
+
+    @property
+    def region(self) -> tuple[int, int, int, int]:
+        return self.x, self.y, self.width, self.height
+
+
+ALL_MONITORS = -1
+
+
 @dataclass
 class CastOptions:
     fps: int = 30
     quality: str = "hd"
     audio_device: str | None = None
     max_width: int = 1920
+    monitor: int = 0                                   # index, or ALL_MONITORS for the merged desktop
+    region: tuple[int, int, int, int] | None = None    # x, y, w, h resolved from `monitor`
+    system_audio: bool = False                         # capture what the PC is playing (WASAPI loopback)
+    volume: int = 100                                  # % applied to that sound, adjustable live
 
     @property
     def bitrate(self) -> str:
@@ -105,12 +127,24 @@ class MediaInfo:
 
 @dataclass
 class MediaPlan:
-    """What a receiver is told to play."""
+    """What a receiver is told to play.
+
+    seek_mode: "byte" (plain file, HTTP Range), "time" (transcoded stream that restarts at an
+    offset), "native" (receiver handles it, e.g. HLS) or "none" (live).
+    """
     url: str
     mime: str
     label: str = "direct"
     seekable: bool = True
     live: bool = False
+    duration: float | None = None
+    offset: float = 0.0
+    seek_mode: str = "byte"
+    size: int | None = None
+
+    @property
+    def native_seek(self) -> bool:
+        return self.seek_mode in ("byte", "native")
 
 
 @dataclass

@@ -6,15 +6,16 @@ import customtkinter as ctk
 
 from winsharecast.domain import ReceiverKind
 from winsharecast.i18n import t
+from winsharecast.infrastructure.network import public_network
 
 from . import theme as th
 from .widgets import ReceiverCard, style_entry
 
 CARDS = [
     (ReceiverKind.AIRPLAY, "🍎", "#E5E7EB", "recv.airplay"),
+    (ReceiverKind.MIRACAST, "📱", "#60A5FA", "recv.miracast"),
     (ReceiverKind.DLNA, "📺", "#2DD4BF", "recv.dlna"),
     (ReceiverKind.ANDROID, "🤖", "#34D399", "recv.android"),
-    (ReceiverKind.MIRACAST, "🖥", "#60A5FA", "recv.miracast"),
 ]
 
 
@@ -40,6 +41,11 @@ class ReceivePage(ctk.CTkFrame):
         self.name.pack(side="left")
         self.name.bind("<FocusOut>", lambda e: self.app.save(receiver_name=self.name.get().strip()))
 
+        if public_network():
+            warn = ctk.CTkLabel(self, text="⚠  " + t("recv.firewall"), anchor="w", justify="left", wraplength=700,
+                                corner_radius=12, fg_color="#3A2F12", text_color="#FBBF24", font=(f, 12))
+            warn.pack(fill="x", padx=32, pady=(4, 2), ipady=8, ipadx=10)
+
         body = ctk.CTkScrollableFrame(self, fg_color="transparent", scrollbar_button_color=th.SURFACE_2,
                                       scrollbar_button_hover_color=th.SURFACE_HOVER)
         body.pack(fill="both", expand=True, padx=24, pady=(6, 0))
@@ -63,10 +69,19 @@ class ReceivePage(ctk.CTkFrame):
         self.addr.pack(side="left")
         self.code = ctk.CTkEntry(row, width=110, **style_entry({"placeholder_text": t("recv.android.code")}, f))
         self.code.pack(side="left", padx=6)
-        for text, cmd in ((t("recv.android.connect"), self._connect), (t("recv.android.refresh"), self._refresh_android)):
-            ctk.CTkButton(row, text=text, width=80, height=40, corner_radius=20, font=(f, 12),
-                          fg_color=th.SURFACE_2, hover_color=th.SURFACE_HOVER, text_color=th.TEXT,
-                          command=cmd).pack(side="left", padx=2)
+        btn = dict(height=40, corner_radius=20, font=(f, 12), fg_color=th.SURFACE_2, hover_color=th.SURFACE_HOVER,
+                   text_color=th.TEXT)
+        ctk.CTkButton(row, text=t("recv.android.connect"), width=80, command=self._connect, **btn).pack(side="left", padx=2)
+        row2 = ctk.CTkFrame(parent, fg_color="transparent")
+        row2.pack(fill="x", pady=(0, 14))
+        ctk.CTkButton(row2, text="🔍 " + t("recv.android.scan"), width=150, command=self._scan_wifi, **btn).pack(side="left")
+        self.usb_wifi = ctk.CTkButton(row2, text="🔌→📶 " + t("recv.android.usb_wifi"), width=170,
+                                      command=self._usb_to_wifi, state="disabled", **btn)
+        self.usb_wifi.pack(side="left", padx=6)
+        ctk.CTkButton(row2, text="⟳ " + t("recv.android.refresh"), width=90, command=self._refresh_android,
+                      **btn).pack(side="left")
+        row.pack_configure(pady=(0, 6))
+        self._devices = []
         self._refresh_android()
 
     # ------------------------------------------------------------ android helpers
@@ -83,6 +98,9 @@ class ReceivePage(ctk.CTkFrame):
     def _show_android(self, devices):
         if not self.android_label.winfo_exists():
             return
+        self._devices = devices
+        usb = [s for s, _ in devices if ":" not in s]
+        self.usb_wifi.configure(state="normal" if usb else "disabled")
         if devices:
             text = t("recv.android.found", devices=", ".join(f"{m or s}" for s, m in devices))
             self.android_label.configure(text=text, text_color=th.SUCCESS)
@@ -102,6 +120,47 @@ class ReceivePage(ctk.CTkFrame):
                 self.app.after(0, self.app.fail, e)
                 return
             self.app.after(0, lambda: self.app.status(msg, th.ACCENT))
+            self.app.after(0, self._refresh_android)
+        threading.Thread(target=work, daemon=True).start()
+
+    def _scan_wifi(self):
+        self.app.status(t("recv.android.scanning"), th.ACCENT)
+
+        def work():
+            try:
+                found = self.app.receiving.android_discover()
+                connected = self.app.receiving.android_auto_connect()
+            except Exception as e:
+                self.app.after(0, self.app.fail, e)
+                return
+
+            def show():
+                if found["pair"] and not self.addr.get().strip():
+                    self.addr.insert(0, found["pair"][0])
+                if connected:
+                    self.app.status(t("recv.android.found", devices=", ".join(connected)), th.SUCCESS)
+                elif found["pair"]:
+                    self.app.status(t("recv.android.need_code", addr=found["pair"][0]), th.ACCENT)
+                    self.code.focus_set()
+                else:
+                    self.app.status(t("recv.android.wifi_none"), th.MUTED)
+                self._refresh_android()
+            self.app.after(0, show)
+        threading.Thread(target=work, daemon=True).start()
+
+    def _usb_to_wifi(self):
+        usb = [s for s, _ in self._devices if ":" not in s]
+        if not usb:
+            return
+        self.app.status(t("recv.android.switching"), th.ACCENT)
+
+        def work():
+            try:
+                msg = self.app.receiving.android_usb_to_wifi(usb[0])
+            except Exception as e:
+                self.app.after(0, self.app.fail, e)
+                return
+            self.app.after(0, lambda: self.app.status(t("recv.android.unplug", msg=msg), th.SUCCESS))
             self.app.after(0, self._refresh_android)
         threading.Thread(target=work, daemon=True).start()
 

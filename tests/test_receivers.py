@@ -12,11 +12,13 @@ import xml.etree.ElementTree as ET
 
 
 class FakePlayer:
+    alive = True
+
     def __init__(self):
-        self.loaded, self.props = [], {"idle-active": False, "pause": False, "time-pos": 65, "duration": 600}
+        self.loaded, self.props = [], {"idle-active": False, "pause": False, "time-pos": 65, "duration": 600, "path": "x"}
         self.cmds = []
 
-    def load(self, url): self.loaded.append(url)
+    def load(self, url, ua=None, headers=None, start=0.0): self.loaded.append(url)
     def get(self, prop, default=None): return self.props.get(prop, default)
     def command(self, *c): self.cmds.append(c); return None
     def stop_playback(self): self.props["idle-active"] = True
@@ -55,7 +57,7 @@ class RendererTest(unittest.TestCase):
         self.r.handle("RenderingControl", "SetVolume", {"DesiredVolume": "35"})
         self.assertEqual(self.r.handle("RenderingControl", "GetVolume", {})["CurrentVolume"], 35)
         self.r.handle("AVTransport", "Stop", {})
-        self.assertEqual(self.r.handle("AVTransport", "GetTransportInfo", {})["CurrentTransportState"], "NO_MEDIA_PRESENT")
+        self.assertEqual(self.r.handle("AVTransport", "GetTransportInfo", {})["CurrentTransportState"], "STOPPED")
 
     def test_unknown_action(self):
         self.assertIsNone(self.r.handle("AVTransport", "Nope", {}))

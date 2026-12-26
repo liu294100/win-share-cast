@@ -14,18 +14,28 @@ FLAGS_STREAM = "01700000000000000000000000000000"
 PN_BY_MIME = {"video/mp2t": "MPEG_TS_HD_NA", "video/mpeg": "MPEG_PS_PAL", "audio/mpeg": "MP3"}
 
 
-def build_didl(url: str, mime: str, title: str, seekable: bool = True) -> str:
+OP_BY_SEEK_MODE = {"byte": "01", "time": "10", "native": "01", "none": "00"}
+
+
+def build_didl(url: str, mime: str, title: str, seekable: bool = True, duration: float | None = None,
+               size: int | None = None, seek_mode: str | None = None) -> str:
     audio = mime.startswith("audio/")
     klass = "object.item.audioItem.musicTrack" if audio else "object.item.videoItem"
-    op = "01" if seekable else "00"
+    op = OP_BY_SEEK_MODE.get(seek_mode or ("byte" if seekable else "none"), "00")
     fields = [f"DLNA.ORG_PN={PN_BY_MIME[mime]}"] if mime in PN_BY_MIME else []
-    fields += [f"DLNA.ORG_OP={op}", "DLNA.ORG_CI=0", f"DLNA.ORG_FLAGS={FLAGS_STREAM}"]
+    fields += [f"DLNA.ORG_OP={op}", f"DLNA.ORG_CI={'1' if seek_mode == 'time' else '0'}",
+               f"DLNA.ORG_FLAGS={FLAGS_STREAM}"]
+    attrs = ""
+    if duration:
+        attrs += f' duration="{fmt_time(duration)}.000"'
+    if size:
+        attrs += f' size="{int(size)}"'
     return ('<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" '
             'xmlns:dc="http://purl.org/dc/elements/1.1/" '
             'xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/">'
             f'<item id="0" parentID="-1" restricted="1"><dc:title>{escape(title)}</dc:title>'
             f'<upnp:class>{klass}</upnp:class>'
-            f'<res protocolInfo="http-get:*:{mime}:{";".join(fields)}">{escape(url)}</res>'
+            f'<res protocolInfo="http-get:*:{mime}:{";".join(fields)}"{attrs}>{escape(url)}</res>'
             '</item></DIDL-Lite>')
 
 
@@ -110,7 +120,8 @@ class DlnaCaster(Caster):
             self._av("Stop")
         except Exception:
             pass
-        meta = escape(build_didl(plan.url, plan.mime, title, plan.seekable))
+        meta = escape(build_didl(plan.url, plan.mime, title, plan.seekable, plan.duration, plan.size,
+                                 plan.seek_mode))
         self._av("SetAVTransportURI", f"<CurrentURI>{escape(plan.url)}</CurrentURI>"
                                       f"<CurrentURIMetaData>{meta}</CurrentURIMetaData>")
         self._av("Play", "<Speed>1</Speed>")
@@ -136,7 +147,14 @@ class DlnaCaster(Caster):
         self._av("Play", "<Speed>1</Speed>")
 
     def seek(self, seconds):
-        self._av("Seek", f"<Unit>REL_TIME</Unit><Target>{fmt_time(seconds)}</Target>")
+        last = None
+        for unit in ("REL_TIME", "ABS_TIME"):       # some TVs only accept one of the two
+            try:
+                self._av("Seek", f"<Unit>{unit}</Unit><Target>{fmt_time(seconds)}</Target>")
+                return
+            except DeviceUnavailable as e:
+                last = e
+        raise last
 
     def set_volume(self, percent):
         self._call("rc", "SetVolume", f"<InstanceID>0</InstanceID><Channel>Master</Channel>"

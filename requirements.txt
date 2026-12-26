@@ -3,3 +3,4 @@ requests==2.32.3
 zeroconf==0.136.2
 pyatv==0.16.0
 PyChromecast==14.0.5
+PyAudioWPatch==0.2.12.9

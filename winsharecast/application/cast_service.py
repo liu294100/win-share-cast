@@ -1,6 +1,7 @@
 """Use case: cast the screen to a device."""
 from winsharecast.domain import CastOptions, Device
 from winsharecast.domain.models import StreamFormat
+from winsharecast.infrastructure.display import resolve_region
 from winsharecast.infrastructure.streaming import ScreenStreamer
 
 from .registry import caster_for
@@ -9,6 +10,8 @@ from .registry import caster_for
 class CastSession:
     def __init__(self, device: Device, opts: CastOptions):
         self.device, self.opts = device, opts
+        if opts.region is None:
+            opts.region = resolve_region(opts.monitor)
         self.caster = caster_for(device)
         fmt = self.caster.stream_format
         self.streamer = ScreenStreamer(fmt, opts) if fmt is not StreamFormat.NONE else None
@@ -21,6 +24,10 @@ class CastSession:
         except Exception:
             self.stop()
             raise
+
+    def set_volume(self, percent: int) -> None:
+        if self.streamer:
+            self.streamer.set_volume(percent)
 
     def stop(self) -> None:
         try:
