@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.2.2
+
+- iPhone mirroring: detect when the Apple Bonjour service is stopped or crashed (UxPlay dnssd error -65563, iPhones can't find the PC). The app now offers to restart it with one admin prompt and configures Windows to auto-restart Bonjour after a crash
+- The UxPlay watchdog no longer loops forever on a broken Bonjour; it stops and shows the reason
+
 ## v1.2.1
 
 - Fix screen casting in the release build: the bundled nightly ffmpeg rejected `-thread_queue_size` on gdigrab, so no stream was produced. The option is removed and the build now pins the stable FFmpeg 9.1 branch

@@ -47,6 +47,11 @@ class ReceiverFailed(WinShareCastError):
         super().__init__("err.receiver", detail=detail)
 
 
+class BonjourStopped(WinShareCastError):
+    def __init__(self):
+        super().__init__("err.bonjour_stopped")
+
+
 class BonjourMissing(WinShareCastError):
     def __init__(self):
         super().__init__("err.bonjour")

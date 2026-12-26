@@ -99,5 +99,6 @@
   "recv.android.switching": "USB 휴대폰을 무선으로 전환 중…",
   "recv.android.unplug": "{msg} — 이제 케이블을 뽑아도 됩니다.",
   "err.wireless_display_missing": "Windows '무선 디스플레이'가 설치되어 있지 않습니다. 열린 설정에서 기능 보기 → '무선 디스플레이' 검색 → 설치 후 다시 시작하세요.",
-  "err.wifi_no_miracast": "이 PC의 Wi-Fi 어댑터는 Miracast를 지원하지 않습니다. 아래 scrcpy 방식을 사용하세요."
+  "err.wifi_no_miracast": "이 PC의 Wi-Fi 어댑터는 Miracast를 지원하지 않습니다. 아래 scrcpy 방식을 사용하세요.",
+  "err.bonjour_stopped": "Apple Bonjour 서비스가 중지되어(충돌) iPhone이 이 PC를 찾지 못합니다. 관리자 확인 창에서 '예'를 눌러 다시 시작한 뒤 시작을 누르세요. 최신 Bonjour(iTunes 포함) 설치를 권장합니다."
 }

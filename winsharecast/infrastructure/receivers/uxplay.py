@@ -5,10 +5,11 @@ import time
 from pathlib import Path
 
 from winsharecast.domain import Receiver, ReceiverKind
-from winsharecast.domain.errors import BonjourMissing, ToolNotFound
+from winsharecast.domain.errors import BonjourMissing, BonjourStopped, ToolNotFound
+from winsharecast.infrastructure import bonjour
 from winsharecast.infrastructure.paths import find_uxplay
 
-from .process import ManagedProcess
+from .process import ManagedProcess, tail
 
 
 def bonjour_available(uxplay_dir: Path | None = None) -> bool:
@@ -17,6 +18,16 @@ def bonjour_available(uxplay_dir: Path | None = None) -> bool:
     if uxplay_dir:
         candidates.append(uxplay_dir / "dnssd.dll")
     return any(c.is_file() for c in candidates)
+
+
+def _dnssd_failed(log_file) -> bool:
+    """True when the newest UxPlay run could not register with Bonjour."""
+    try:
+        text = log_file.read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return False
+    last = text.rsplit("UxPlay 1.", 1)[-1]
+    return "dnssd_register" in last and "failed" in last
 
 
 def build_args(exe, name: str, fullscreen: bool = False, hls: bool = False) -> list[str]:
@@ -41,6 +52,7 @@ class UxPlayReceiver(Receiver):
         self._wanted = False
         self._name = ""
         self.restarts = 0
+        self.last_error = None
 
     @property
     def running(self) -> bool:
@@ -50,10 +62,18 @@ class UxPlayReceiver(Receiver):
         exe = find_uxplay()
         if not exe:
             raise ToolNotFound("UxPlay")
-        if not bonjour_available(exe.parent):
+        if not bonjour_available(exe.parent) or bonjour.state() == "missing":
             raise BonjourMissing()
+        if bonjour.state() != "running" and not bonjour.try_start():
+            bonjour.start_elevated()             # UAC prompt; the user retries afterwards
+            raise BonjourStopped()
         self._exe, self._name = exe, name
+        self.last_error = None
         self._launch()
+        time.sleep(1.5)
+        if self._p.running and _dnssd_failed(self._p.log_file):
+            self._p.kill()
+            raise BonjourStopped()
         if not self._wanted:
             self._wanted = True
             threading.Thread(target=self._watchdog, daemon=True).start()
@@ -66,15 +86,28 @@ class UxPlayReceiver(Receiver):
                        cwd=str(self._exe.parent), env=child_env())
 
     def _watchdog(self):
-        """UxPlay 1.73 aborts when a phone returns from a YouTube video to mirroring; bring it back."""
+        """UxPlay 1.73 aborts when a phone returns from a YouTube video to mirroring; bring it back.
+        If Bonjour itself died, don't loop: report it instead (the GUI shows `last_error`)."""
+        fails = 0
         while self._wanted:
             time.sleep(1.0)
-            if self._wanted and not self._p.running:
-                try:
-                    self._launch()
-                    self.restarts += 1
-                except Exception:
-                    time.sleep(3)
+            if not self._wanted or self._p.running:
+                continue
+            if bonjour.state() != "running" and not bonjour.try_start():
+                self.last_error = BonjourStopped()
+                self._wanted = False
+                return
+            try:
+                self._launch()
+                self.restarts += 1
+                fails = 0
+            except Exception as e:
+                fails += 1
+                if fails >= 3:
+                    self.last_error = e
+                    self._wanted = False
+                    return
+                time.sleep(3)
 
     def stop(self) -> None:
         self._wanted = False

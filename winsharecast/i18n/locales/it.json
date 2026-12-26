@@ -99,5 +99,6 @@
   "recv.android.switching": "Passaggio del telefono USB a Wi-Fi…",
   "recv.android.unplug": "{msg} — ora puoi scollegare il cavo.",
   "err.wireless_display_missing": "«Display wireless» non è installato. Nelle Impostazioni aperte: Visualizza funzionalità → «Display wireless» → Installa, poi Avvia di nuovo.",
-  "err.wifi_no_miracast": "L'adattatore Wi-Fi di questo PC non supporta Miracast. Usa l'opzione scrcpy qui sotto."
+  "err.wifi_no_miracast": "L'adattatore Wi-Fi di questo PC non supporta Miracast. Usa l'opzione scrcpy qui sotto.",
+  "err.bonjour_stopped": "Il servizio Apple Bonjour è fermo (si è bloccato): gli iPhone non vedono il PC. Accetta la richiesta di amministratore per riavviarlo, poi Avvia. Consiglio: installa l'ultimo Bonjour (iTunes)."
 }

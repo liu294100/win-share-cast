@@ -99,5 +99,6 @@
   "recv.android.switching": "Switching the USB phone to Wi-Fi…",
   "recv.android.unplug": "{msg} — you can unplug the cable now.",
   "err.wireless_display_missing": "Windows “Wireless Display” is not installed. In the Settings window just opened: View features → search “Wireless Display” → Install, then press Start again.",
-  "err.wifi_no_miracast": "This PC's Wi-Fi adapter doesn't support Miracast. Use the scrcpy option below instead."
+  "err.wifi_no_miracast": "This PC's Wi-Fi adapter doesn't support Miracast. Use the scrcpy option below instead.",
+  "err.bonjour_stopped": "Apple Bonjour service is stopped (it crashed), so iPhones can't see this PC. Allow the admin prompt to restart it, then press Start again. Tip: install the latest Bonjour (iTunes) — old 3.0 builds crash."
 }

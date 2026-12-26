@@ -99,5 +99,6 @@
   "recv.android.switching": "USB 接続のスマホを Wi-Fi に切替中…",
   "recv.android.unplug": "{msg} — ケーブルを外しても大丈夫です。",
   "err.wireless_display_missing": "Windows の「ワイヤレス ディスプレイ」が未インストールです。開いた設定で 機能を表示 →「ワイヤレス ディスプレイ」を検索 → インストール 後、もう一度開始してください。",
-  "err.wifi_no_miracast": "この PC の Wi-Fi アダプターは Miracast 非対応です。下の scrcpy 方式をご利用ください。"
+  "err.wifi_no_miracast": "この PC の Wi-Fi アダプターは Miracast 非対応です。下の scrcpy 方式をご利用ください。",
+  "err.bonjour_stopped": "Apple Bonjour サービスが停止しています（クラッシュ）。iPhone から PC が見えません。表示される管理者確認で「はい」を押して再起動し、もう一度開始してください。最新の Bonjour（iTunes 同梱）への更新を推奨します。"
 }

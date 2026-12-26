@@ -99,5 +99,6 @@
   "recv.android.switching": "Menukar telefon USB ke Wi-Fi…",
   "recv.android.unplug": "{msg} — kini anda boleh cabut kabel.",
   "err.wireless_display_missing": "“Paparan Wayarles” belum dipasang. Dalam Tetapan yang dibuka: Lihat ciri → cari “Paparan Wayarles” → Pasang, kemudian Mula semula.",
-  "err.wifi_no_miracast": "Penyesuai Wi-Fi PC ini tidak menyokong Miracast. Gunakan pilihan scrcpy di bawah."
+  "err.wifi_no_miracast": "Penyesuai Wi-Fi PC ini tidak menyokong Miracast. Gunakan pilihan scrcpy di bawah.",
+  "err.bonjour_stopped": "Perkhidmatan Apple Bonjour terhenti (ranap), iPhone tidak dapat melihat PC ini. Benarkan gesaan pentadbir untuk memulakannya semula, kemudian tekan Mula. Tip: pasang Bonjour terkini (iTunes)."
 }

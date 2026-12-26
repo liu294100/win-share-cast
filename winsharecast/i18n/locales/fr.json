@@ -99,5 +99,6 @@
   "recv.android.switching": "Passage du téléphone USB en Wi-Fi…",
   "recv.android.unplug": "{msg} — vous pouvez débrancher le câble.",
   "err.wireless_display_missing": "« Affichage sans fil » n'est pas installé. Dans les Paramètres ouverts : Afficher les fonctionnalités → « Affichage sans fil » → Installer, puis Démarrer.",
-  "err.wifi_no_miracast": "L'adaptateur Wi-Fi de ce PC ne prend pas en charge Miracast. Utilisez l'option scrcpy ci-dessous."
+  "err.wifi_no_miracast": "L'adaptateur Wi-Fi de ce PC ne prend pas en charge Miracast. Utilisez l'option scrcpy ci-dessous.",
+  "err.bonjour_stopped": "Le service Apple Bonjour est arrêté (plantage) : les iPhone ne voient plus ce PC. Acceptez l'invite administrateur pour le redémarrer, puis Démarrer. Conseil : installez le dernier Bonjour (iTunes)."
 }

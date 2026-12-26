@@ -99,5 +99,6 @@
   "recv.android.switching": "Mudando o celular USB para Wi-Fi…",
   "recv.android.unplug": "{msg} — já pode tirar o cabo.",
   "err.wireless_display_missing": "«Vídeo sem fio» não está instalado. Nas Configurações abertas: Exibir recursos → «Vídeo sem fio» → Instalar e toque em Iniciar de novo.",
-  "err.wifi_no_miracast": "O adaptador Wi-Fi deste PC não suporta Miracast. Use a opção scrcpy abaixo."
+  "err.wifi_no_miracast": "O adaptador Wi-Fi deste PC não suporta Miracast. Use a opção scrcpy abaixo.",
+  "err.bonjour_stopped": "O serviço Apple Bonjour parou (travou) e os iPhones não veem este PC. Aceite o pedido de administrador para reiniciá-lo e toque em Iniciar. Dica: instale o Bonjour mais recente (iTunes)."
 }

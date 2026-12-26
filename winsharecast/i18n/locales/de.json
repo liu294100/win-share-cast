@@ -99,5 +99,6 @@
   "recv.android.switching": "USB-Handy wird auf WLAN umgestellt…",
   "recv.android.unplug": "{msg} – Kabel kann jetzt ab.",
   "err.wireless_display_missing": "„Drahtlose Anzeige“ ist nicht installiert. In den geöffneten Einstellungen: Features anzeigen → „Drahtlose Anzeige“ → Installieren, dann erneut starten.",
-  "err.wifi_no_miracast": "Der WLAN-Adapter unterstützt kein Miracast. Bitte unten scrcpy verwenden."
+  "err.wifi_no_miracast": "Der WLAN-Adapter unterstützt kein Miracast. Bitte unten scrcpy verwenden.",
+  "err.bonjour_stopped": "Der Apple-Bonjour-Dienst ist gestoppt (abgestürzt), iPhones sehen den PC nicht. Admin-Abfrage bestätigen, dann erneut Starten. Tipp: aktuelles Bonjour (iTunes) installieren."
 }

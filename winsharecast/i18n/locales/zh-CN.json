@@ -99,5 +99,6 @@
   "recv.android.switching": "正在把 USB 连接的手机切换为无线…",
   "recv.android.unplug": "{msg}，现在可以拔掉数据线了。",
   "err.wireless_display_missing": "系统未安装“无线显示器”。在刚打开的设置里：查看功能 → 搜索“无线显示器” → 安装，然后再点启动。",
-  "err.wifi_no_miracast": "这台电脑的无线网卡不支持 Miracast，请改用下方的 scrcpy 方式。"
+  "err.wifi_no_miracast": "这台电脑的无线网卡不支持 Miracast，请改用下方的 scrcpy 方式。",
+  "err.bonjour_stopped": "Apple Bonjour 服务已停止（刚才崩溃了），所以 iPhone 找不到这台电脑。请在弹出的管理员确认框点“是”重启该服务，然后再点一次启动。建议升级到最新版 Bonjour（随 iTunes 安装），旧的 3.0 版本容易崩溃。"
 }

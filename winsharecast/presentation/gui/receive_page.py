@@ -206,5 +206,10 @@ class ReceivePage(ctk.CTkFrame):
     def _tick(self):
         if not self.winfo_exists():
             return
+        rx = self.app.receiving.get(ReceiverKind.AIRPLAY)
+        err = getattr(rx, "last_error", None)
+        if err is not None:
+            rx.last_error = None
+            self.app.fail(err)
         self._refresh_states()
         self.after(2000, self._tick)

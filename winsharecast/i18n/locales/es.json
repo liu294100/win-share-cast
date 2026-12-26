@@ -99,5 +99,6 @@
   "recv.android.switching": "Pasando el móvil USB a Wi-Fi…",
   "recv.android.unplug": "{msg}: ya puedes desconectar el cable.",
   "err.wireless_display_missing": "«Pantalla inalámbrica» no está instalada. En Configuración: Ver características → «Pantalla inalámbrica» → Instalar y vuelve a pulsar Iniciar.",
-  "err.wifi_no_miracast": "El adaptador Wi-Fi de este PC no admite Miracast. Usa la opción scrcpy de abajo."
+  "err.wifi_no_miracast": "El adaptador Wi-Fi de este PC no admite Miracast. Usa la opción scrcpy de abajo.",
+  "err.bonjour_stopped": "El servicio Apple Bonjour está detenido (se bloqueó) y los iPhone no ven este PC. Acepta el aviso de administrador para reiniciarlo y pulsa Iniciar. Consejo: instala el Bonjour más reciente (iTunes)."
 }
