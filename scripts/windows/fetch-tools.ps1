@@ -19,7 +19,8 @@ function Download($Url, $Out) { Invoke-WebRequest -Headers $Headers -Uri $Url -O
 
 # --- ffmpeg (GPL build, includes ffprobe) ---
 if (-not (Test-Path "$V\ffmpeg\ffmpeg.exe")) {
-    $a = Get-Asset "BtbN/FFmpeg-Builds" "^ffmpeg-master-latest-win64-gpl\.zip$"
+    # pinned to a stable release branch: nightly "master" builds change/remove options without notice
+    $a = Get-Asset "BtbN/FFmpeg-Builds" "^ffmpeg-n9\.1-latest-win64-gpl-9\.1\.zip$"
     Download $a.browser_download_url "$Tmp\ffmpeg.zip"
     Expand-Archive "$Tmp\ffmpeg.zip" "$Tmp\ffmpeg" -Force
     New-Item -ItemType Directory -Force "$V\ffmpeg" | Out-Null

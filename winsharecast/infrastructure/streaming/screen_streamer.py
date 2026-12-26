@@ -10,7 +10,7 @@ from http.server import ThreadingHTTPServer
 
 from winsharecast.domain.errors import FfmpegNotFound
 from winsharecast.domain.models import CastOptions, StreamFormat
-from winsharecast.infrastructure.network import free_port, local_ip
+from winsharecast.infrastructure.network import free_port, ip_for, local_ip
 from winsharecast.infrastructure.paths import find_ffmpeg
 
 from . import ffmpeg
@@ -20,9 +20,9 @@ CREATE_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 
 
 class ScreenStreamer:
-    def __init__(self, fmt: StreamFormat, opts: CastOptions):
+    def __init__(self, fmt: StreamFormat, opts: CastOptions, peer: str | None = None):
         self.fmt, self.opts = fmt, opts
-        self.ip, self.port = local_ip(), free_port()
+        self.ip, self.port = (ip_for(peer) if peer else local_ip()), free_port()
         self._proc = self._httpd = self._tmp = None
         self._audio = None
         self._had_audio = False

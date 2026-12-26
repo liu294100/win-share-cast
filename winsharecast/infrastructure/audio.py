@@ -59,8 +59,7 @@ class LoopbackAudio:
             return None
 
     def ffmpeg_input(self) -> list[str]:
-        return ["-f", "s16le", "-ar", str(self.rate), "-ac", str(self.channels),
-                "-thread_queue_size", "4096", "-i", "pipe:0"]
+        return ["-f", "s16le", "-ar", str(self.rate), "-ac", str(self.channels), "-i", "pipe:0"]
 
     def start(self, sink) -> None:
         frame = self.channels * 2

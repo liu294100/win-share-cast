@@ -14,7 +14,8 @@ class CastSession:
             opts.region = resolve_region(opts.monitor)
         self.caster = caster_for(device)
         fmt = self.caster.stream_format
-        self.streamer = ScreenStreamer(fmt, opts) if fmt is not StreamFormat.NONE else None
+        peer = device.address if device.address[:1].isdigit() else None
+        self.streamer = ScreenStreamer(fmt, opts, peer) if fmt is not StreamFormat.NONE else None
         self.url: str | None = None
 
     def start(self) -> None:

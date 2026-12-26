@@ -22,6 +22,7 @@ class DisplayTest(unittest.TestCase):
         i = args.index("-offset_x")
         self.assertEqual(args[i:i + 6], ["-offset_x", "1920", "-offset_y", "0", "-video_size", "1600x900"])
         self.assertNotIn("-offset_x", capture_args(CastOptions(region=None)))
+        self.assertNotIn("-thread_queue_size", capture_args(CastOptions(), ["-f", "s16le", "-i", "pipe:0"]))
 
     def test_list_monitors(self):
         mons = list_monitors()

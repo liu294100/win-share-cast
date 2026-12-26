@@ -3,7 +3,7 @@ from winsharecast.domain.models import CastOptions
 
 
 def capture_args(opts: CastOptions, audio_input: list[str] | None = None) -> list[str]:
-    args = ["-f", "gdigrab", "-thread_queue_size", "1024", "-framerate", str(opts.fps), "-draw_mouse", "1"]
+    args = ["-f", "gdigrab", "-framerate", str(opts.fps), "-draw_mouse", "1"]
     if opts.region:
         x, y, w, h = opts.region
         args += ["-offset_x", str(x), "-offset_y", str(y), "-video_size", f"{w - w % 2}x{h - h % 2}"]

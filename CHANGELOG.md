@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.2.1
+
+- Fix screen casting in the release build: the bundled nightly ffmpeg rejected `-thread_queue_size` on gdigrab, so no stream was produced. The option is removed and the build now pins the stable FFmpeg 9.1 branch
+- Fix stream URLs pointing at TUN adapters (Mihomo 198.18.x, Tailscale 100.x): the LAN address on the receiver's subnet is used now, for screen, video and the DLNA receiver
+
 ## v1.2.0
 
 - Screen casting: choose a display or all displays merged; PC sound is sent by default (WASAPI loopback) with a live volume slider (0–150%)

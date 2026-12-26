@@ -29,7 +29,7 @@ class MediaSession:
         self.caster = caster_for(device)
         if not self.caster.supports_media:
             raise UnsupportedFeature("media")
-        self.server = server or MediaServer()
+        self.server = server or MediaServer(device.address if device.address[:1].isdigit() else None)
         self.planner = MediaPlanner(self.server)
         self.on_progress = on_progress or (lambda label: None)
         self.plan = None

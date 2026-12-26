@@ -11,7 +11,7 @@ from urllib.parse import quote
 
 from winsharecast.domain import MediaSource
 from winsharecast.domain.errors import MediaPlaybackFailed, ToolNotFound
-from winsharecast.infrastructure.network import local_ip
+from winsharecast.infrastructure.network import ip_for, local_ip
 from winsharecast.infrastructure.paths import NO_WINDOW, find_ffmpeg
 
 from winsharecast.infrastructure.proxy import child_env
@@ -69,8 +69,8 @@ class _QuietServer(ThreadingHTTPServer):
 
 
 class MediaServer:
-    def __init__(self):
-        self.ip = local_ip()
+    def __init__(self, peer: str | None = None):
+        self.ip = ip_for(peer) if peer else local_ip()
         self.port = 0
         self._routes: dict[str, _Route] = {}
         self._lock = threading.Lock()

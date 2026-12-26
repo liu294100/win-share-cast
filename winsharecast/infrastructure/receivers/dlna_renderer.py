@@ -25,7 +25,7 @@ import requests
 
 from winsharecast.domain import Receiver, ReceiverKind
 from winsharecast.domain.timefmt import fmt_time, parse_time
-from winsharecast.infrastructure.network import local_ip, local_ips
+from winsharecast.infrastructure.network import ip_for, local_ip, local_ips
 from winsharecast.infrastructure.paths import config_dir, resource_dir
 
 from . import upnp_xml as ux
@@ -162,14 +162,7 @@ class DlnaRenderer(Receiver):
         threading.Thread(target=self._announce_loop, daemon=True).start()
 
     def _ip_for(self, peer_ip: str) -> str:
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        try:
-            s.connect((peer_ip, 9))
-            return s.getsockname()[0]
-        except OSError:
-            return local_ip()
-        finally:
-            s.close()
+        return ip_for(peer_ip)
 
     def _ssdp_loop(self) -> None:
         while not self._stop.is_set():
