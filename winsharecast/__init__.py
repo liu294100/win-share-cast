@@ -1,3 +1,3 @@
-"""WinShareCast - wireless screen casting for Windows."""
-__version__ = "1.1.0"
+﻿"""WinShareCast - wireless screen casting for Windows."""
+__version__ = "1.1.1"
 __app_name__ = "WinShareCast"

@@ -17,6 +17,16 @@ def bonjour_available(uxplay_dir: Path | None = None) -> bool:
     return any(c.is_file() for c in candidates)
 
 
+def build_args(exe, name: str) -> list[str]:
+    return [str(exe), "-n", name,
+            "-nh",            # do not append "@hostname" to the name
+            "-reg",           # remember paired clients
+            "-hls",           # in-app videos (iPhone switches from mirroring to an HLS video URL)
+            "-reset", "0",    # never drop the client on silence (paused / buffering videos)
+            "-nohold",        # a new phone replaces the current one instead of being refused
+            "-fps", "60"]
+
+
 class UxPlayReceiver(Receiver):
     kind = ReceiverKind.AIRPLAY
 
@@ -33,8 +43,7 @@ class UxPlayReceiver(Receiver):
             raise ToolNotFound("UxPlay")
         if not bonjour_available(exe.parent):
             raise BonjourMissing()
-        # -nh: do not append @hostname; -reg: remember paired clients
-        self._p.launch([str(exe), "-n", name, "-nh", "-reg"], cwd=str(exe.parent))
+        self._p.launch(build_args(exe, name), cwd=str(exe.parent))
 
     def stop(self) -> None:
         self._p.kill()
